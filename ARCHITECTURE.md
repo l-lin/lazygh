@@ -109,6 +109,8 @@ The read side is much cleaner than it used to be.
 - `render_pipeline_adapter.go` builds the snapshot inputs and renderer catalog from `Program`; `render_pipeline.go` stays on snapshot-driven frame planning, composition, and shell-only application.
 - `applyScreenComposition()` applies the result to `gocui`.
 
+PR Markdown records Mermaid requests in the session image store. After image placement, the shell starts one local render command at a time. The worker uses a copy of the source and theme colors. The completion message updates the bounded image cache and restores the reading position. Remote image downloads use a separate workflow.
+
 The render layer is mostly read-only now. Expensive document building and cache mutation live outside the render entrypoints. Detail and build-popup cursor or search clamping now runs through the explicit pre-render shell-sync seam `syncViewShellState(...)`, while `prepareViewRenderState(...)` stays read-only.
 
 `detailReadModel` now handles two browser diff surfaces. The normal `Changes` tab reads the pull-request diff cache. The optional commit-diff tab reads its own commit-diff cache, renders through the same review-diff document pipeline, and stays read-only.

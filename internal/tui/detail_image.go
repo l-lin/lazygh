@@ -101,10 +101,12 @@ type screenTerminalCellSize struct{}
 type screenTerminalGraphicsTerminal struct{}
 
 type memoryDetailImageStore struct {
-	mu             sync.Mutex
-	nextImageID    uint32
-	imagesBySource map[string]storedDetailImage
-	imagesByID     map[uint32]storedDetailImage
+	mermaids         []mermaidEntry
+	renderingMermaid bool
+	mu               sync.Mutex
+	nextImageID      uint32
+	imagesBySource   map[string]storedDetailImage
+	imagesByID       map[uint32]storedDetailImage
 }
 
 type protocolDetailImageManager struct {

@@ -74,7 +74,7 @@ func renderPullRequestDescriptionWithWordWrap(summary any, detail any, renderer 
 	if !ok {
 		detailValue = githubdomain.PullRequestDetail{}
 	}
-	return renderPullRequestMarkdown(detailBody(detailValue, summaryValue), detailBodyHTML(detailValue), renderer, markdownRenderWidthForWordWrap(width, wordWrapEnabled), "No description available.")
+	return renderPullRequestMarkdown(detailBody(detailValue, summaryValue), detailBodyHTML(detailValue), withMarkdownImageWidth(renderer, width), markdownRenderWidthForWordWrap(width, wordWrapEnabled), "No description available.")
 }
 
 func renderPullRequestCommentsTab(comments any, inlineThreads any, inlineComments any, renderer MarkdownRenderer, width int) string {
@@ -447,6 +447,7 @@ type pullRequestCommentsRenderedSection struct {
 func buildPullRequestCommentsRenderedSectionsWithWordWrap(comments []githubdomain.PullRequestComment, inlineThreads []githubdomain.PullRequestReviewThread, inlineComments []githubdomain.PullRequestInlineComment, renderer MarkdownRenderer, width int, wordWrapEnabled bool) []pullRequestCommentsRenderedSection {
 	sections := make([]pullRequestCommentsRenderedSection, 0, len(comments)+maxInt(len(inlineThreads), len(inlineComments)))
 	commentBodyWidth := commentBoxInnerWidth(width)
+	renderer = withMarkdownImageWidth(renderer, commentBodyWidth)
 	renderWidth := markdownRenderWidthForWordWrap(commentBodyWidth, wordWrapEnabled)
 	for _, comment := range comments {
 		body := renderPullRequestMarkdown(comment.Body, comment.BodyHTML, renderer, renderWidth, "No comment body.")

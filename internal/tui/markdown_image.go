@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	glamouransi "charm.land/glamour/v2/ansi"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/l-lin/lazygh/internal/theme"
 )
@@ -50,14 +51,26 @@ func (renderer glamourMarkdownRenderer) actualTerminalCellSize() terminalCellSiz
 	return screenTerminalCellSize{}
 }
 
-func renderMarkdownWithImageMarkers(markdown string, width int, imageStore detailImageStore, imageProtocol detailImageProtocol, terminalCellSize terminalCellSizeProvider) (string, error) {
+// Turning off text wrap must not remove the width limit for graphics.
+func withMarkdownImageWidth(renderer MarkdownRenderer, width int) MarkdownRenderer {
+	if renderer == nil {
+		renderer = glamourMarkdownRenderer{}
+	}
+	if r, ok := renderer.(glamourMarkdownRenderer); ok {
+		r.imageWidth = width
+		return r
+	}
+	return renderer
+}
+
+func renderMarkdownWithImageMarkers(markdown string, width, imageWidth int, imageStore detailImageStore, imageProtocol detailImageProtocol, terminalCellSize terminalCellSizeProvider) (string, error) {
 	tokenizedMarkdown, tokens := tokenizeMarkdownImages(markdown)
 	rendered, err := renderMarkdownWithGlamourStyle(tokenizedMarkdown, width, prettyMarkdownImageStyle())
 	if err != nil {
 		return "", err
 	}
 
-	return replaceRenderedMarkdownImages(rendered, width, imageStore, imageProtocol, terminalCellSize, tokens), nil
+	return replaceRenderedMarkdownImages(rendered, imageWidth, imageStore, imageProtocol, terminalCellSize, tokens), nil
 }
 
 func prettyMarkdownImageStyle() glamouransi.StyleConfig {
@@ -165,7 +178,12 @@ func replaceRenderedMarkdownImages(rendered string, width int, imageStore detail
 			continue
 		}
 
-		builder.WriteString(renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, width, imageStore, imageProtocol, terminalCellSize))
+		available := width
+		if strings.HasPrefix(imageToken.imageURL, "mermaid:") {
+			prefix := rendered[strings.LastIndexByte(rendered[:index], '\n')+1 : index]
+			available -= ansi.StringWidth(prefix)
+		}
+		builder.WriteString(renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, available, imageStore, imageProtocol, terminalCellSize))
 		index = afterURLIndex
 	}
 

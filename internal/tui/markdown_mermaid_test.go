@@ -16,14 +16,14 @@ func TestMermaidMarkdown_GivenNestedFences_WhenGraphicsUnavailable_ThenOnlyExpli
 		continuation := strings.NewReplacer("- ", "  ", "1. ", "   ").Replace(prefix)
 		block := "~~~MerMAID\n" + continuation + "graph TD\n" + continuation + "A --> B\n" + continuation + "~~~"
 		source := prefix + block
-		actual := prepareMermaidMarkdown(source, false)
+		actual := prepareMermaidMarkdown(source, nil)
 		expected := prefix + "Mermaid: terminal graphics unavailable\n" + continuation + block
 		if actual != expected {
 			t.Errorf("got %q, expected %q", actual, expected)
 		}
 	}
 	for _, source := range []string{"````md\n" + mermaidBlock + "\n````", "```\ngraph LR\nA --> B\n```", "~~~mmd\nA --> B\n~~~", "![mermaid](a.png)", "    ```mermaid\n    graph LR\n    ```"} {
-		if actual := prepareMermaidMarkdown(source, false); actual != source {
+		if actual := prepareMermaidMarkdown(source, nil); actual != source {
 			t.Errorf("modified %q", actual)
 		}
 	}
@@ -75,7 +75,13 @@ func TestMermaidMarkdown_GivenMixedInlineContent_WhenRendering_ThenPreserveExamp
 func TestMermaidMarkdown_GivenGraphics_WhenSourceUnsupported_ThenExplainFallback(t *testing.T) {
 	for source, expected := range map[string]string{"pie": "unsupported diagram type", "graph TD\nA -->": "invalid or unsupported syntax", "graph LR\nA --> B": ""} {
 		block := "```mermaid\n" + source + "\n```"
-		actual := prepareMermaidMarkdown(block, true)
+		store := newMemoryDetailImageStore()
+		prepareMermaidMarkdown(block, store)
+		store.finishMermaid(store.nextMermaid().render())
+		actual := prepareMermaidMarkdown(block, store)
+		if expected == "" && strings.HasPrefix(actual, "![Mermaid](mermaid:") {
+			continue
+		}
 		if expected != "" {
 			expected = "Mermaid: " + expected + "\n"
 		}

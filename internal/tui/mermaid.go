@@ -34,6 +34,11 @@ func renderMermaid(source string, p theme.Palette) (mermaidDiagram, error) {
 	}
 	text := readableForegroundHexForBackgroundWithMinimum(p.ActiveTextHex, bg, 4.5)
 	fill := p.SelectedLineBackgroundHex
+	r, g, b, validFill := parseHexColor(fill)
+	ar, ag, ab, validAccent := parseHexColor(p.SyntaxPropertyHex)
+	if validFill && validAccent {
+		fill = fmt.Sprintf("#%02x%02x%02x", (7*r+ar)/8, (7*g+ag)/8, (7*b+ab)/8)
+	}
 	if foregroundContrastRatio(text, fill) < 4.5 {
 		fill = bg
 	}
@@ -47,6 +52,12 @@ func renderMermaid(source string, p theme.Palette) (mermaidDiagram, error) {
 	if err != nil {
 		return mermaidDiagram{}, errMermaidSyntax
 	}
+	if strings.HasPrefix(input.source, "sequenceDiagram") {
+		svg = mermaidSpacer.ReplaceAll(svg, nil)
+		svg = bytes.ReplaceAll(svg, []byte(`stroke-dasharray="3,3"`), []byte(`stroke-opacity="0.35" stroke-dasharray="3,3"`))
+		svg = bytes.ReplaceAll(svg, []byte(`stroke-dasharray="2,2"`), []byte(`stroke-width="2" stroke-dasharray="6,3"`))
+	}
+	svg = bytes.ReplaceAll(svg, []byte(`stroke="`+accent+`"/>`), []byte(`stroke="`+accent+`" stroke-width="2"/>`))
 	svg, err = prepareMermaidCanvas(svg)
 	if err != nil {
 		return mermaidDiagram{}, err
@@ -63,9 +74,11 @@ func renderMermaid(source string, p theme.Palette) (mermaidDiagram, error) {
 		counts[label]++
 	}
 	for _, label := range input.required {
-		counts[label]--
-		if counts[label] < 0 {
-			return mermaidDiagram{}, errMermaidSyntax
+		for _, part := range strings.Split(normalizeMermaidBreaks(label), "\n") {
+			counts[part]--
+			if counts[part] < 0 {
+				return mermaidDiagram{}, errMermaidSyntax
+			}
 		}
 	}
 	data, err := raster.RasterizeSVG(svg, 1)
@@ -79,7 +92,7 @@ func renderMermaidSVG(source string, palette mermaid.Palette) ([]byte, error) {
 	// Registration and lookup use a shared process-wide theme name.
 	mermaidThemeLock.Lock()
 	defer mermaidThemeLock.Unlock()
-	return mermaid.Render(source, mermaid.WithCustomTheme("lazygh", palette))
+	return mermaid.Render(source, mermaid.WithCustomTheme("lazygh", palette), mermaid.WithCurvedEdges(true))
 }
 
 func prepareMermaidCanvas(svg []byte) ([]byte, error) {
@@ -97,8 +110,12 @@ func prepareMermaidCanvas(svg []byte) ([]byte, error) {
 	}
 	// oksvg leaves percentage-sized backgrounds transparent.
 	size := fmt.Appendf(nil, `width="%g" height="%g"`, w, h)
+	svg = bytes.ReplaceAll(svg, []byte(`stroke-width="1.5"`), []byte(`stroke-width="2"`))
 	return bytes.Replace(svg, []byte(`width="100%" height="100%"`), size, 1), nil
 }
+
+// Only the layout spacers have a plain stroke without a dash or arrow marker.
+var mermaidSpacer = regexp.MustCompile(`<(?:line|path) [^>]* stroke="[^"]*"/>`)
 
 var mermaidText = regexp.MustCompile(`(?s)<text\b[^>]*>.*?</text>`)
 

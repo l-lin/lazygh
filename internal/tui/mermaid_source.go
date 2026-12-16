@@ -6,6 +6,8 @@ import (
 	"unicode/utf8"
 )
 
+const mermaidSourceLimit = 32 << 10
+
 // Reject syntax that the renderer can silently discard. Keep a count of directed
 // edges and check the labels against the generated SVG before rasterization.
 type mermaidInput struct {
@@ -22,9 +24,34 @@ var (
 	mermaidParticipant = regexp.MustCompile(`^participant\s+([\w-]+)(?:\s+as\s+(.+))?$`)
 )
 
+func normalizeMermaidBreaks(label string) string {
+	return strings.NewReplacer("<br/>", "\n", "<br />", "\n", "<br>", "\n", "\\n", "\n").Replace(label)
+}
+
+func wrapMermaidLabel(label string) string {
+	var lines []string
+	for _, line := range strings.Split(normalizeMermaidBreaks(label), "\n") {
+		current := ""
+		for _, word := range strings.Fields(line) {
+			if current == "" {
+				current = word
+				continue
+			}
+			if utf8.RuneCountInString(current)+1+utf8.RuneCountInString(word) > 32 {
+				lines = append(lines, current)
+				current = word
+			} else {
+				current += " " + word
+			}
+		}
+		lines = append(lines, current)
+	}
+	return strings.Join(lines, "<br>")
+}
+
 func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 	var input mermaidInput
-	if len(source) > 32<<10 {
+	if len(source) > mermaidSourceLimit {
 		return input, errMermaidSize
 	}
 	if !utf8.ValidString(source) {
@@ -72,7 +99,20 @@ func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 						names[id] = id
 					}
 				}
-				input.required = append(input.required, m[3])
+				// The sequence renderer shares a row between a branch title and its first message.
+				// Reserve rows with arrowless lines. Remove the lines before rasterization.
+				parts := strings.Split(wrapMermaidLabel(m[3]), "<br>")
+				var rows []string
+				spacer := m[1] + "->" + m[2] + ": "
+				if strings.HasPrefix(statements[i], "alt ") || strings.HasPrefix(statements[i], "else ") {
+					rows = append(rows, spacer)
+				}
+				for _, part := range parts[:len(parts)-1] {
+					rows = append(rows, spacer+part)
+				}
+				rows = append(rows, strings.TrimSuffix(line, m[3])+parts[len(parts)-1])
+				statements[i+1] = strings.Join(rows, "\n")
+				input.required = append(input.required, parts...)
 				input.edges++
 			case strings.HasPrefix(line, "alt "), strings.HasPrefix(line, "else "):
 				keyword, label, _ := strings.Cut(line, " ")
@@ -109,7 +149,9 @@ func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 				if !ok {
 					return input, errMermaidSyntax
 				}
-				input.required = append(input.required, label)
+				wrapped := wrapMermaidLabel(label)
+				nodes[j] = strings.Replace(nodes[j], "|"+label+"|", "|"+wrapped+"|", 1)
+				input.required = append(input.required, wrapped)
 				node = strings.TrimSpace(rest)
 			}
 			m := mermaidNode.FindStringSubmatch(node)
@@ -117,10 +159,17 @@ func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 				return input, errMermaidSyntax
 			}
 			id, label := m[1], strings.Trim(strings.Join(m[2:], ""), `"`)
+			if label != "" {
+				wrapped := wrapMermaidLabel(label)
+				prefix := strings.TrimSuffix(strings.TrimSpace(nodes[j]), node)
+				nodes[j] = prefix + id + strings.Replace(node[len(id):], label, wrapped, 1)
+				label = wrapped
+			}
 			if _, ok := names[id]; !ok || label != "" {
 				names[id] = label
 			}
 		}
+		statements[i+1] = strings.Join(nodes, "-->")
 	}
 	if depth != 0 || len(names) == 0 {
 		return input, errMermaidSyntax
@@ -132,5 +181,8 @@ func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 		input.required = append(input.required, label)
 	}
 	input.source = strings.Join(statements, "\n")
+	if len(input.source) > mermaidSourceLimit || strings.Count(input.source, "\n") >= 128 {
+		return mermaidInput{}, errMermaidSize
+	}
 	return input, nil
 }

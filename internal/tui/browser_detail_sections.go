@@ -173,6 +173,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 	visibleReviews := visiblePullRequestReviewBodies(detail.Reviews)
 	sections := make([]browserDetailSection, 0, len(detail.Comments)+len(visibleReviews)+maxInt(len(detail.InlineCommentThreads), len(detail.InlineComments)))
 	commentBodyWidth := commentBoxInnerWidth(width)
+	markdownRenderer = withMarkdownImageWidth(markdownRenderer, commentBodyWidth)
 	renderWidth := markdownRenderWidthForWordWrap(commentBodyWidth, wordWrapEnabled)
 
 	for index, rawComment := range detail.Comments {

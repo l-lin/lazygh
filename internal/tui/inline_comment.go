@@ -189,7 +189,7 @@ func renderInlineThreadCommentBoxForViewer(comment githubdomain.PullRequestComme
 func renderInlineThreadCommentBoxForViewerWithWordWrap(comment githubdomain.PullRequestComment, suggestionContext githubdomain.PullRequestInlineComment, renderer MarkdownRenderer, width int, wordWrapEnabled bool, connectedUserLogin string, isReply bool) string {
 	commentBoxWidth := inlineThreadCommentBoxWidth(width, isReply)
 	commentBodyWidth := commentBoxInnerWidth(commentBoxWidth)
-	body := renderInlineCommentBodyForThreadComment(comment, suggestionContext, renderer, markdownRenderWidthForWordWrap(commentBodyWidth, wordWrapEnabled))
+	body := renderInlineCommentBodyForThreadComment(comment, suggestionContext, withMarkdownImageWidth(renderer, commentBodyWidth), markdownRenderWidthForWordWrap(commentBodyWidth, wordWrapEnabled))
 	return renderCommentBoxWithMetadataBadgesAndCodeBlockPaddingForViewer(comment.Author, comment.CreatedAt, inlineThreadCommentMetadataBadges(comment), comment.ReactionGroups, body, commentBoxWidth, connectedUserLogin, isReply)
 }
 

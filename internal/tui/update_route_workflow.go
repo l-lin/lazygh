@@ -81,6 +81,9 @@ func (program *Program) routeAsyncLoadResultsAndTimerTicks(msg Msg) updateResult
 	case MsgCurrentDetailImageHTMLLoaded:
 		program.applyCurrentDetailImageHTMLLoaded(actual)
 		return handledUpdate(nil)
+	case msgMermaidRendered:
+		program.applyMermaidRendered(actual)
+		return handledUpdate(nil)
 	case MsgCurrentDetailImageLoaded:
 		program.applyCurrentDetailImageLoaded(actual)
 		return handledUpdate(nil)

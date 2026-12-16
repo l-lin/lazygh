@@ -95,7 +95,7 @@ func TestMermaid_GivenPRExamples_WhenRendered_ThenPNGPreservesLabelsAndTheme(t *
 					t.Fatal("low contrast on green highlight")
 				}
 			case mermaidSequence:
-				for _, y := range []int{78, 168, 258} {
+				for _, y := range []int{78, 204, 330} {
 					ink := 0
 					for x := 75; x < 145; x++ {
 						if img.At(x, y) != expectedBackground {

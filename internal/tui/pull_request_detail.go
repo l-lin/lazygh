@@ -33,6 +33,7 @@ type MarkdownRenderer interface {
 
 type glamourMarkdownRenderer struct {
 	mermaidDisabled  bool
+	imageWidth       int
 	imageStore       detailImageStore
 	imageProtocol    detailImageProtocol
 	terminalCellSize terminalCellSizeProvider
@@ -62,7 +63,7 @@ func (tab DetailTab) Label() string {
 }
 
 func (renderer glamourMarkdownRenderer) Render(markdown string, width int) (string, error) {
-	return renderMarkdownWithImageMarkers(markdown, width, renderer.actualImageStore(), renderer.actualImageProtocol(), renderer.actualTerminalCellSize())
+	return renderMarkdownWithImageMarkers(markdown, width, max(width, renderer.imageWidth), renderer.actualImageStore(), renderer.actualImageProtocol(), renderer.actualTerminalCellSize())
 }
 
 func renderMarkdownWithGlamour(markdown string) (string, error) {

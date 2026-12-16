@@ -283,6 +283,11 @@ func (program *Program) applyScreenComposition(gui *gocui.Gui, composition scree
 
 	program.clearVisibleListViewportPlacements(composition.Layout)
 	program.syncRenderedDetailImages(gui)
+	if store, ok := program.detailImageStore.(*memoryDetailImageStore); ok {
+		if job := store.nextMermaid(); job != nil {
+			program.executeCmds(gui, []Cmd{job})
+		}
+	}
 	return nil
 }
 

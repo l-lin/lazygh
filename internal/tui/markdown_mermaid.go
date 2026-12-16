@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"strings"
 
-	"github.com/l-lin/lazygh/internal/theme"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
@@ -14,13 +13,18 @@ func renderPullRequestMarkdown(markdown, renderedHTML string, renderer MarkdownR
 	if renderer == nil {
 		renderer = glamourMarkdownRenderer{}
 	}
+	markdown = prepareMarkdownForImageRendering(markdown, renderedHTML)
 	if r, ok := renderer.(glamourMarkdownRenderer); ok && !r.mermaidDisabled && (strings.Contains(markdown, "```") || strings.Contains(markdown, "~~~")) {
-		markdown = prepareMermaidMarkdown(markdown, r.actualImageProtocol().Supported())
+		store, _ := r.imageStore.(*memoryDetailImageStore)
+		if !r.actualImageProtocol().Supported() {
+			store = nil
+		}
+		markdown = prepareMermaidMarkdown(markdown, store)
 	}
-	return renderMarkdownWithFallback(prepareMarkdownForImageRendering(markdown, renderedHTML), renderer, width, emptyMessage)
+	return renderMarkdownWithFallback(markdown, renderer, width, emptyMessage)
 }
 
-func prepareMermaidMarkdown(markdown string, graphics bool) string {
+func prepareMermaidMarkdown(markdown string, store *memoryDetailImageStore) string {
 	source := []byte(markdown)
 	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
 	var out strings.Builder
@@ -31,13 +35,7 @@ func prepareMermaidMarkdown(markdown string, graphics bool) string {
 			return ast.WalkContinue, nil
 		}
 		reason := "terminal graphics unavailable"
-		if graphics {
-			_, err := prepareMermaid(string(block.Lines().Value(source)), theme.ActiveTextHex)
-			if err == nil {
-				return ast.WalkContinue, nil
-			}
-			reason = mermaidFailureReason(err)
-		}
+
 		// Keep the list marker on the notice. Continue the fence at the same
 		// indentation and keep any enclosing blockquote markers.
 		info := block.Info.Segment.Start
@@ -48,6 +46,22 @@ func prepareMermaidMarkdown(markdown string, graphics bool) string {
 		}
 		prefix := markdown[line : line+fence]
 		out.WriteString(markdown[start : line+fence])
+		if store != nil {
+			reason = mermaidFailureReason(errMermaidSyntax)
+			if end, closed := mermaidFenceEnd(markdown, block, line+fence); closed {
+				key, pending, err := store.requestMermaid(string(block.Lines().Value(source)))
+				if err == nil {
+					if pending {
+						out.WriteString("Rendering Mermaid diagram…\n")
+					} else {
+						out.WriteString("![Mermaid](" + key + ")\n")
+					}
+					start = end
+					return ast.WalkContinue, nil
+				}
+				reason = mermaidFailureReason(err)
+			}
+		}
 		out.WriteString("Mermaid: " + reason + "\n")
 		out.WriteString(strings.Map(func(r rune) rune {
 			if r == '>' || r == '\t' {
@@ -63,6 +77,18 @@ func prepareMermaidMarkdown(markdown string, graphics bool) string {
 	}
 	out.WriteString(markdown[start:])
 	return out.String()
+}
+
+// Goldmark excludes the closing fence from the content lines.
+func mermaidFenceEnd(markdown string, block *ast.FencedCodeBlock, opening int) (int, bool) {
+	lines := block.Lines()
+	if lines.Len() == 0 {
+		return 0, false
+	}
+	end := lines.At(lines.Len() - 1).Stop
+	closing, _, _ := strings.Cut(markdown[end:], "\n")
+	fence := strings.TrimSpace(markdown[opening:block.Info.Segment.Start])
+	return end + len(closing), strings.HasPrefix(strings.TrimLeft(closing, " >\t"), fence)
 }
 
 func mermaidFailureReason(err error) string {
