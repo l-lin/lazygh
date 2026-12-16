@@ -48,8 +48,8 @@ func TestActivityHeader_GivenDiscussionTime_WhenRendering_ThenItAlignsTheAgeWith
 }
 
 func TestCommentTimeline_GivenOnlyCommits_WhenResizing_ThenEachCommitFitsOneRow(t *testing.T) {
-	model := browserDetailReadModel{detail: gh.PullRequestDetail{CreatedAt: "2026-01-01T00:00:00Z", Commits: []gh.PullRequestCommit{{OID: "ab279f312", MessageHeadline: strings.Repeat("界", 60), AuthoredDate: "2026-01-02T15:04:00Z"}}}}
-	for width, expected := range map[int]string{80: "2026-01-02 15:04 UTC", 36: "2026-01-02", 24: "…"} {
+	model := browserDetailReadModel{detail: gh.PullRequestDetail{CreatedAt: "2000-01-01T00:00:00Z", Commits: []gh.PullRequestCommit{{OID: "ab279f312", MessageHeadline: strings.Repeat("界", 60), AuthoredDate: time.Now().Add(-150 * time.Minute).UTC().Format(time.RFC3339)}}}}
+	for width, expected := range map[int]string{80: "2h ago", 36: "2h ago", 24: "…"} {
 		model.width = width
 		actual := ansi.Strip(model.renderConversationsTab())
 		if !strings.HasPrefix(actual, iconCommit+" ab279f3 ") || !strings.HasSuffix(actual, expected) || ansi.StringWidth(actual) > width || strings.Contains(actual, "\n") {

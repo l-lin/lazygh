@@ -29,7 +29,7 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 				id:           browserDetailSectionID(pullRequestDetailKey(summary.Repository, summary.Number), "commit", 0, commit.OID),
 				commit:       &commit,
 				activityTime: posted,
-				header:       renderConversationCommit(summary, commit, posted, width),
+				header:       renderConversationCommit(summary, commit, activityAge(now.Sub(posted)), width),
 			})
 		}
 	}
@@ -46,8 +46,10 @@ func renderActivityHeader(header string, posted, now time.Time, width int) strin
 	if posted.IsZero() {
 		return header
 	}
-	age := now.Sub(posted)
-	label := "now"
+	return alignActivityAge(header, activityAge(now.Sub(posted)), width)
+}
+
+func activityAge(age time.Duration) string {
 	const day = 24 * time.Hour
 	for _, unit := range []struct {
 		duration time.Duration
@@ -56,10 +58,13 @@ func renderActivityHeader(header string, posted, now time.Time, width int) strin
 		{365 * day, "y"}, {30 * day, "mo"}, {7 * day, "w"}, {day, "d"}, {time.Hour, "h"}, {time.Minute, "m"},
 	} {
 		if age >= unit.duration {
-			label = fmt.Sprintf("%d%s ago", age/unit.duration, unit.suffix)
-			break
+			return fmt.Sprintf("%d%s ago", age/unit.duration, unit.suffix)
 		}
 	}
+	return "now"
+}
+
+func alignActivityAge(header, label string, width int) string {
 	gap := width - ansi.StringWidth(header) - len(label)
 	if gap < 2 {
 		return header
@@ -82,7 +87,7 @@ func latestThreadActivity(thread githubdomain.PullRequestReviewThread) time.Time
 	return latest
 }
 
-func renderConversationCommit(summary githubdomain.PullRequest, commit githubdomain.PullRequestCommit, posted time.Time, width int) string {
+func renderConversationCommit(summary githubdomain.PullRequest, commit githubdomain.PullRequestCommit, stamp string, width int) string {
 	sha := shortPullRequestCommitOID(commit.OID)
 	prefix := iconCommit + " " + sha
 	if width < ansi.StringWidth(prefix) {
@@ -98,14 +103,10 @@ func renderConversationCommit(summary githubdomain.PullRequest, commit githubdom
 		return row
 	}
 	const minSubjectWidth = 10
-	stamp := formatTimestamp(posted.Format(time.RFC3339))
-	if available < len(stamp)+2+minSubjectWidth {
-		stamp = posted.UTC().Format(time.DateOnly)
-	}
 	subject := strings.Join(strings.Fields(commit.MessageHeadline), " ")
 	if available < len(stamp)+2+minSubjectWidth {
 		return row + " " + ansi.Truncate(subject, available, "…")
 	}
 	subject = ansi.Truncate(subject, available-len(stamp)-2, "…")
-	return row + " " + subject + strings.Repeat(" ", available-len(stamp)-ansi.StringWidth(subject)) + stamp
+	return alignActivityAge(row+" "+subject, stamp, width)
 }
