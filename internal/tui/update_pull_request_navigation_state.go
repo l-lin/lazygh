@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"time"
 
 	githubdomain "github.com/l-lin/lazygh/internal/github"
 )
@@ -55,7 +56,40 @@ func (program *Program) applyLoadedPullRequestRowsWithSeenPolicy(tab PullRequest
 }
 
 func (program *Program) pullRequestsNeedingScheduledRefresh(pullRequests []githubdomain.PullRequest) []githubdomain.PullRequest {
-	refreshable := make([]githubdomain.PullRequest, 0, len(pullRequests))
+	return program.scheduledRefreshSnapshot().check(pullRequests).targets
+}
+
+type scheduledRefreshCheck struct {
+	targets   []githubdomain.PullRequest
+	hydration []Msg
+	revision  uint64
+}
+
+type scheduledRefreshSnapshot struct {
+	details  map[string]pullRequestDetailResult
+	diffs    map[string]pullRequestDiffResult
+	cache    persistentPullRequestCache
+	writer   *persistentCacheWriter
+	revision uint64
+	owners   bool
+	now      time.Time
+}
+
+// The stores replace their maps on update. Workers must not read live Program state.
+func (program *Program) scheduledRefreshSnapshot() scheduledRefreshSnapshot {
+	return scheduledRefreshSnapshot{
+		details:  program.pullRequestDetailCache,
+		diffs:    program.pullRequestDiffCache,
+		cache:    program.pullRequestCache,
+		writer:   program.cacheWriter,
+		revision: program.cacheRevision,
+		owners:   program.shouldLoadPullRequestDiffTeamOwners(),
+		now:      program.currentTime(),
+	}
+}
+
+func (snapshot scheduledRefreshSnapshot) check(pullRequests []githubdomain.PullRequest) scheduledRefreshCheck {
+	result := scheduledRefreshCheck{revision: snapshot.revision}
 	seen := make(map[string]struct{}, len(pullRequests))
 	for _, pullRequest := range pullRequests {
 		key := pullRequestDetailKey(pullRequest.Repository, pullRequest.Number)
@@ -66,20 +100,28 @@ func (program *Program) pullRequestsNeedingScheduledRefresh(pullRequests []githu
 			continue
 		}
 		seen[key] = struct{}{}
-		detail, detailKnown := program.pullRequestDetailForSummary(pullRequest)
+		detail, detailKnown := snapshot.details[key]
+		loadDetail := !detailKnown
 		if !detailKnown {
-			detail, detailKnown = program.pullRequestDetailFromPersistentCache(pullRequest)
+			detail, detailKnown = readCachedDetail(snapshot.cache, snapshot.writer, pullRequest)
 		}
-		diff, diffKnown := program.pullRequestDiffForSummary(pullRequest)
+		diff, diffKnown := snapshot.diffs[key]
+		loadDiff := !diffKnown
 		if !diffKnown {
-			diff, diffKnown = program.pullRequestDiffFromPersistentCache(pullRequest)
+			diff, diffKnown = readCachedDiff(snapshot.cache, snapshot.writer, pullRequest)
 		}
-		now := program.currentTime()
-		if (detail.retry.ready(now) && pullRequestDetailNeedsRefresh(pullRequest, detail, detailKnown)) || (diff.retry.ready(now) && pullRequestDiffNeedsRefresh(pullRequest, diff, diffKnown, program.shouldLoadPullRequestDiffTeamOwners())) {
-			refreshable = append(refreshable, pullRequest)
+		now := snapshot.now
+		if (detail.retry.ready(now) && pullRequestDetailNeedsRefresh(pullRequest, detail, detailKnown)) || (diff.retry.ready(now) && pullRequestDiffNeedsRefresh(pullRequest, diff, diffKnown, snapshot.owners)) {
+			result.targets = append(result.targets, pullRequest)
+			if loadDetail && detailKnown {
+				result.hydration = append(result.hydration, MsgPullRequestDetailCacheHydrated{Summary: pullRequest, Result: detail})
+			}
+			if loadDiff && diffKnown {
+				result.hydration = append(result.hydration, MsgPullRequestDiffCacheHydrated{Summary: pullRequest, Result: diff})
+			}
 		}
 	}
-	return refreshable
+	return result
 }
 
 func (program *Program) selectedPullRequestKey(tab PullRequestTab) string {

@@ -53,7 +53,11 @@ func (program *Program) applyPullRequestsLoaded(message MsgPullRequestsLoaded) [
 		var scheduledRefreshTargets []githubdomain.PullRequest
 		if message.Source == pullRequestLoadSourceScheduled {
 			// Freshness must be checked before row application can mark the current detail seen.
-			scheduledRefreshTargets = program.pullRequestsNeedingScheduledRefresh(message.PullRequests)
+			if message.scheduledCheck != nil {
+				scheduledRefreshTargets = message.scheduledCheck.targets
+			} else {
+				scheduledRefreshTargets = program.pullRequestsNeedingScheduledRefresh(message.PullRequests)
+			}
 		}
 		refreshErrorBelongsToTab := program.pullRequestListStore != nil && program.pullRequestListStore.pullRequestRefreshErrorKnown && program.pullRequestListStore.pullRequestRefreshErrorTab == message.Tab
 		if refreshErrorBelongsToTab {
@@ -80,6 +84,7 @@ func (program *Program) applyPullRequestsLoaded(message MsgPullRequestsLoaded) [
 			}
 			program.addScheduledPullRequestRefreshWork(message.ScheduledRefreshBatchID, 1)
 			commands := []Cmd{scheduledPullRequestRefreshCmd{
+				checked:         message.scheduledCheck,
 				detailSummaries: append([]githubdomain.PullRequest(nil), scheduledRefreshTargets...),
 				diffSummaries:   append([]githubdomain.PullRequest(nil), scheduledRefreshTargets...),
 				batchID:         message.ScheduledRefreshBatchID,

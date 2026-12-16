@@ -29,6 +29,7 @@ type scheduledPullRequestListReloadCmd struct {
 }
 
 type scheduledPullRequestRefreshCmd struct {
+	checked         *scheduledRefreshCheck
 	detailSummaries []githubdomain.PullRequest
 	diffSummaries   []githubdomain.PullRequest
 	batchID         uint64
@@ -81,13 +82,20 @@ func (command loadPullRequestsCmd) execute(program *Program, gui *gocui.Gui) {
 	}
 	generation := program.pullRequestLoadGeneration(command.tab)
 	runAsync := runtime.runAsync
+	var snapshot scheduledRefreshSnapshot
 	if command.Source == pullRequestLoadSourceScheduled {
+		snapshot = program.scheduledRefreshSnapshot()
 		runAsync = func(run func()) { runtime.runPullRequestAsync("", run) }
 	}
 	owner := program.refreshCommandOwner(command.ScheduledRefreshBatchID, program.manualRefreshState.pullRequestListPending[command.tab], program.activePullRequestLoadKey())
 	runObservedCommandAsync(runAsync, runtime.dispatchAsyncMessage, time.Now, fmt.Sprintf("refresh list tab=%d", command.tab), owner, func() error {
 		pullRequests, err := runtime.listPullRequests(command.tab)
-		runtime.dispatchAsyncMessage(MsgPullRequestsLoaded{Tab: command.tab, PullRequests: pullRequests, Err: err, Generation: generation, Source: command.Source, ScheduledRefreshBatchID: command.ScheduledRefreshBatchID})
+		message := MsgPullRequestsLoaded{Tab: command.tab, PullRequests: pullRequests, Err: err, Generation: generation, Source: command.Source, ScheduledRefreshBatchID: command.ScheduledRefreshBatchID}
+		if err == nil && command.Source == pullRequestLoadSourceScheduled {
+			checked := snapshot.check(pullRequests)
+			message.scheduledCheck = &checked
+		}
+		runtime.dispatchAsyncMessage(message)
 		return err
 	})
 }
@@ -138,12 +146,20 @@ func (command scheduledPullRequestRefreshCmd) execute(program *Program, gui *goc
 		program.executeCmds(gui, program.completeScheduledPullRequestRefreshWork(command.batchID, nil))
 		return
 	}
-	// Scheduled refresh bypasses the normal selected-detail workflow, so hydrate disk cache first. Otherwise a visible PR can show a loading screen instead of its cached content while the forced network refresh runs.
-	for _, summary := range uniqueScheduledPullRequestSummaries(command.detailSummaries, program.pullRequestDetailLoadInFlight) {
-		(hydratePullRequestDetailFromCacheCmd{summary: summary}).execute(program, gui)
-	}
-	for _, summary := range uniqueScheduledPullRequestSummaries(command.diffSummaries, program.pullRequestDiffLoadInFlight) {
-		(hydratePullRequestDiffFromCacheCmd{summary: summary}).execute(program, gui)
+	if command.checked != nil {
+		if command.checked.revision == program.cacheRevision {
+			for _, message := range command.checked.hydration {
+				runtime.executeUpdate(message)
+			}
+		}
+	} else {
+		// Single-PR probes do not carry a list worker's disk results.
+		for _, summary := range uniqueScheduledPullRequestSummaries(command.detailSummaries, program.pullRequestDetailLoadInFlight) {
+			(hydratePullRequestDetailFromCacheCmd{summary: summary}).execute(program, gui)
+		}
+		for _, summary := range uniqueScheduledPullRequestSummaries(command.diffSummaries, program.pullRequestDiffLoadInFlight) {
+			(hydratePullRequestDiffFromCacheCmd{summary: summary}).execute(program, gui)
+		}
 	}
 
 	var detailSummaries, diffSummaries []githubdomain.PullRequest

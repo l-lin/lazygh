@@ -9,6 +9,18 @@ import (
 	githubcli "github.com/l-lin/lazygh/internal/github"
 )
 
+func TestPrune_GivenRecentPR_WhenSelectingCandidates_ThenSkipItsPayloads(t *testing.T) {
+	subject := given_cacheStore(t)
+	then_noError(t, subject.SavePullRequestDiff(given_mergedPullRequestSummary(42), githubcli.PullRequestDiff{UnifiedDiff: "recent"}))
+
+	actual, err := subject.pullRequestPruneCandidates()
+
+	then_noError(t, err)
+	if len(actual) != 0 {
+		t.Fatalf("expected no recent candidates, actual %d", len(actual))
+	}
+}
+
 func TestOpen_GivenAFreshCachePath_WhenOpening_ThenItEnablesIncrementalAutoVacuum(t *testing.T) {
 	subject := given_cacheStore(t)
 

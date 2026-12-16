@@ -91,6 +91,8 @@ type programShellRuntime struct {
 	gui                                  *gocui.Gui
 	keybindingRuntime                    keybindingRuntimeState
 	persistentCacheRuntime               persistentCacheRuntimeState
+	cacheWriter                          *persistentCacheWriter
+	cacheRevision                        uint64
 	timingState                          timingStateModel
 	manualRefreshState                   manualRefreshStateModel
 	refreshReadCache                     refreshReadCacheState
@@ -212,11 +214,14 @@ func resolveAppDeps(deps AppDeps) AppDeps {
 }
 
 func (program *Program) Run() error {
-	if program.pullRequestCache != nil {
-		defer func() {
+	program.cacheWriter = &persistentCacheWriter{}
+	defer func() {
+		program.cacheWriter.wait()
+		program.cacheWriter = nil
+		if program.pullRequestCache != nil {
 			_ = program.pullRequestCache.Close()
-		}()
-	}
+		}
+	}()
 
 	gui, err := gocui.NewGui(gocui.NewGuiOpts{OutputMode: gocui.OutputTrue})
 	if err != nil {

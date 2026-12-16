@@ -10,6 +10,9 @@ func (program *Program) ApplyCacheConfig(config appconfig.CacheConfig) error {
 		return nil
 	}
 
+	program.syncPersistentCacheShellState()
+	program.cacheWriter.wait()
+	program.cacheRevision++
 	applied, actualErr := executeApplyCacheConfigRuntime(newCacheConfigRuntime(), program.pullRequestCache, config)
 	if actualErr != nil {
 		return actualErr

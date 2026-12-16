@@ -185,9 +185,10 @@ func (store *Store) referencedPullRequestKeys() (map[string]bool, error) {
 
 func (store *Store) pullRequestPruneCandidates() ([]pullRequestPruneCandidate, error) {
 	rows, err := store.db.Query(`
-		SELECT repository, number, summary_json, detail_json, diff_json, updated_at
+		SELECT repository, number, summary_json, detail_json IS NOT NULL, diff_json IS NOT NULL, updated_at
 		FROM pull_requests
-	`)
+		WHERE updated_at <= ?
+	`, time.Now().UTC().Add(-staleMergedClosedPullRequestDiffTTL).Format(sqliteTimestampLayout))
 	if err != nil {
 		return nil, err
 	}
@@ -198,10 +199,9 @@ func (store *Store) pullRequestPruneCandidates() ([]pullRequestPruneCandidate, e
 		var repository string
 		var number int
 		var summaryJSON sql.NullString
-		var detailJSON sql.NullString
-		var diffJSON sql.NullString
+		var hasDetail, hasDiff bool
 		var updatedAt string
-		if err := rows.Scan(&repository, &number, &summaryJSON, &detailJSON, &diffJSON, &updatedAt); err != nil {
+		if err := rows.Scan(&repository, &number, &summaryJSON, &hasDetail, &hasDiff, &updatedAt); err != nil {
 			return nil, err
 		}
 		if !summaryJSON.Valid || strings.TrimSpace(summaryJSON.String) == "" {
@@ -219,8 +219,8 @@ func (store *Store) pullRequestPruneCandidates() ([]pullRequestPruneCandidate, e
 			repository: strings.TrimSpace(repository),
 			number:     number,
 			summary:    summary,
-			hasDetail:  detailJSON.Valid && strings.TrimSpace(detailJSON.String) != "",
-			hasDiff:    diffJSON.Valid && strings.TrimSpace(diffJSON.String) != "",
+			hasDetail:  hasDetail,
+			hasDiff:    hasDiff,
 			updatedAt:  parsedUpdatedAt,
 		})
 	}

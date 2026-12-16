@@ -12,6 +12,7 @@ type MsgConnectedUserLoaded struct {
 }
 
 type MsgPullRequestsLoaded struct {
+	scheduledCheck          *scheduledRefreshCheck
 	Tab                     PullRequestTab
 	PullRequests            []githubdomain.PullRequest
 	Err                     error

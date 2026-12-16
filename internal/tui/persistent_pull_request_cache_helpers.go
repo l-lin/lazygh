@@ -7,7 +7,11 @@ import (
 )
 
 func (program *Program) pullRequestDetailFromPersistentCache(summary githubdomain.PullRequest) (pullRequestDetailResult, bool) {
-	if program.pullRequestCache == nil {
+	return readCachedDetail(program.pullRequestCache, program.cacheWriter, summary)
+}
+
+func readCachedDetail(cache persistentPullRequestCache, writer *persistentCacheWriter, summary githubdomain.PullRequest) (pullRequestDetailResult, bool) {
+	if cache == nil {
 		return pullRequestDetailResult{}, false
 	}
 
@@ -16,7 +20,10 @@ func (program *Program) pullRequestDetailFromPersistentCache(summary githubdomai
 		return pullRequestDetailResult{}, false
 	}
 
-	cached, ok, actualErr := program.pullRequestCache.PullRequestDetail(pullRequestRepositoryName(summary.Repository), summary.Number)
+	if writer.invalidating(key) {
+		return pullRequestDetailResult{}, false
+	}
+	cached, ok, actualErr := cache.PullRequestDetail(pullRequestRepositoryName(summary.Repository), summary.Number)
 	if actualErr != nil || !ok {
 		return pullRequestDetailResult{}, false
 	}
@@ -52,7 +59,11 @@ func (program *Program) cachePullRequestDetail(summary githubdomain.PullRequest,
 }
 
 func (program *Program) pullRequestDiffFromPersistentCache(summary githubdomain.PullRequest) (pullRequestDiffResult, bool) {
-	if program.pullRequestCache == nil {
+	return readCachedDiff(program.pullRequestCache, program.cacheWriter, summary)
+}
+
+func readCachedDiff(cache persistentPullRequestCache, writer *persistentCacheWriter, summary githubdomain.PullRequest) (pullRequestDiffResult, bool) {
+	if cache == nil {
 		return pullRequestDiffResult{}, false
 	}
 
@@ -61,7 +72,10 @@ func (program *Program) pullRequestDiffFromPersistentCache(summary githubdomain.
 		return pullRequestDiffResult{}, false
 	}
 
-	cached, ok, actualErr := program.pullRequestCache.PullRequestDiff(pullRequestRepositoryName(summary.Repository), summary.Number)
+	if writer.invalidating(key) {
+		return pullRequestDiffResult{}, false
+	}
+	cached, ok, actualErr := cache.PullRequestDiff(pullRequestRepositoryName(summary.Repository), summary.Number)
 	if actualErr != nil || !ok {
 		return pullRequestDiffResult{}, false
 	}
@@ -104,6 +118,7 @@ func (program *Program) invalidatePersistentPullRequest(repository string, numbe
 	if pullRequestKeyFromIdentity(repository, number) == "" {
 		return
 	}
+	program.cacheRevision++
 	program.queuePersistentCacheShellAction(invalidatePullRequestPersistentCacheAction{repository: repository, number: number})
 }
 

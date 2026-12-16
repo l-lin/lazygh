@@ -145,6 +145,10 @@ func (program *Program) syncPersistentCacheShellState() {
 		pending, state = state.drain()
 		return state
 	})
+	if program.cacheWriter != nil && program.pullRequestCache != nil {
+		program.cacheWriter.enqueue(program.pullRequestCache, pending)
+		return
+	}
 	for _, action := range pending {
 		if action == nil {
 			continue
