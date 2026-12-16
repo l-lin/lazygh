@@ -23,7 +23,7 @@ func (program *Program) applyPullRequestDetailProgress(message MsgPullRequestDet
 	program.updateDetailStore(func(store detailStore) detailStore {
 		return store.withPullRequestDetailCached(key, result)
 	})
-	program.invalidatePullRequestDetailDocumentCache()
+	program.invalidatePullRequestDocuments(key)
 }
 
 func (program *Program) applyPullRequestDiffProgress(message MsgPullRequestDiffProgress) {
@@ -54,5 +54,5 @@ func (program *Program) applyPullRequestDiffProgress(message MsgPullRequestDiffP
 		return store.withPullRequestDiffCached(key, result)
 	})
 	program.invalidateReviewDiffRenderCache()
-	program.invalidatePullRequestDetailDocumentCache()
+	program.invalidatePullRequestDocuments(key)
 }

@@ -81,7 +81,7 @@ func (program *Program) applyPullRequestDetailCacheHydrated(message MsgPullReque
 	if !hydrated {
 		return
 	}
-	program.invalidatePullRequestDetailDocumentCache()
+	program.invalidatePullRequestDocuments(key)
 }
 
 func (program *Program) applyPullRequestDiffCacheHydrated(message MsgPullRequestDiffCacheHydrated) {

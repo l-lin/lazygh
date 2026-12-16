@@ -184,7 +184,7 @@ func (program *Program) applyPullRequestDetailLoaded(message MsgPullRequestDetai
 			return store.withPullRequestDetailCached(key, pullRequestDetailResult{detail: clonedDetail, sourceUpdatedAt: pullRequestSummaryVersion(message.Summary)})
 		})
 		program.refreshLoadedPullRequestSummaryFromDetail(message.Summary, clonedDetail)
-		program.invalidatePullRequestDetailDocumentCache()
+		program.invalidatePullRequestDocuments(key)
 		if message.ScheduledRefreshBatchID != 0 {
 			return completeScheduled(nil)
 		}
@@ -198,7 +198,7 @@ func (program *Program) applyPullRequestDetailLoaded(message MsgPullRequestDetai
 		program.updateDetailStore(func(store detailStore) detailStore {
 			return store.withPullRequestDetailCached(key, pullRequestDetailResult{err: message.Err, needsRefresh: true, retry: program.pullRequestDetailCache[key].retry.afterFailure(program.currentTime())})
 		})
-		program.invalidatePullRequestDetailDocumentCache()
+		program.invalidatePullRequestDocuments(key)
 		if message.ScheduledRefreshBatchID != 0 {
 			return completeScheduled(message.Err)
 		}
@@ -266,7 +266,7 @@ func (program *Program) applyPullRequestDiffLoaded(message MsgPullRequestDiffLoa
 			})
 		})
 		program.invalidateReviewDiffRenderCache()
-		program.invalidatePullRequestDetailDocumentCache()
+		program.invalidatePullRequestDocuments(key)
 		program.clampReviewSessionSelection()
 		if message.ScheduledRefreshBatchID != 0 {
 			return completeScheduled(nil)
@@ -282,7 +282,7 @@ func (program *Program) applyPullRequestDiffLoaded(message MsgPullRequestDiffLoa
 			return store.withPullRequestDiffCached(key, pullRequestDiffResult{err: message.Err, needsRefresh: true, retry: program.pullRequestDiffCache[key].retry.afterFailure(program.currentTime())})
 		})
 		program.invalidateReviewDiffRenderCache()
-		program.invalidatePullRequestDetailDocumentCache()
+		program.invalidatePullRequestDocuments(key)
 		program.clampReviewSessionSelection()
 		if message.ScheduledRefreshBatchID != 0 {
 			return completeScheduled(message.Err)
@@ -299,7 +299,7 @@ func (program *Program) applyPullRequestDiffLoaded(message MsgPullRequestDiffLoa
 	program.updateReviewStore(func(store reviewStore) reviewStore {
 		return store.withPullRequestDiffCached(key, cachedResult)
 	})
-	program.invalidatePullRequestDetailDocumentCache()
+	program.invalidatePullRequestDocuments(key)
 	if message.ScheduledRefreshBatchID != 0 {
 		return completeScheduled(message.Err)
 	}
