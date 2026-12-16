@@ -14,7 +14,7 @@ func (program *Program) beginManualPullRequestListRefresh(tab PullRequestTab, su
 	program.beginManualRefresh(successMessage, pendingOperations)
 }
 
-func (program *Program) beginManualPullRequestRefresh(summary githubdomain.PullRequest, tab PullRequestTab) {
+func (program *Program) beginManualPullRequestRefresh(summary githubdomain.PullRequest) {
 	if program == nil {
 		return
 	}
@@ -23,11 +23,7 @@ func (program *Program) beginManualPullRequestRefresh(summary githubdomain.PullR
 	if program.hasDetailQueries() && program.markManualPullRequestDetailRefresh(summary) {
 		pendingOperations++
 	}
-	if program.reviewModeActive() {
-		if program.hasDetailQueries() && program.markManualPullRequestDiffRefresh(summary) {
-			pendingOperations++
-		}
-	} else if program.hasPullRequestListQueries() && program.markManualPullRequestListRefresh(tab) {
+	if program.reviewModeActive() && program.hasDetailQueries() && program.markManualPullRequestDiffRefresh(summary) {
 		pendingOperations++
 	}
 	program.beginManualRefresh(pullRequestRefreshSuccessMessage, pendingOperations)

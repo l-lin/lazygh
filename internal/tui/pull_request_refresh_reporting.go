@@ -31,10 +31,7 @@ func (program *Program) beginManualRefresh(successMessage string, pendingOperati
 		return updatedState
 	})
 	if started {
-		statusOperationID := program.startStatusLineOperation(statusLineManualRefreshOperation(
-			successMessage,
-			program.screenState().Mode == ScreenModeReview,
-		))
+		statusOperationID := program.startStatusLineOperation(statusLineManualRefreshOperation(successMessage))
 		program.updateManualRefreshState(func(state manualRefreshStateModel) manualRefreshStateModel {
 			return state.withStatusOperationID(statusOperationID)
 		})

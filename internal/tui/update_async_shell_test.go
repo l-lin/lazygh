@@ -133,29 +133,26 @@ func TestUpdate_GivenMsgRefreshPullRequestListRequested_WhenApplying_ThenItRegis
 	}
 }
 
-func TestUpdate_GivenMsgRefreshPullRequestRequestedInBrowserMode_WhenApplying_ThenItRegistersDetailAndListManualRefreshStateBeforeReturningAReloadCommand(t *testing.T) {
+func TestUpdate_GivenMsgRefreshPullRequestRequestedInBrowserMode_WhenApplying_ThenItRegistersOnlyTheCurrentDetailRefresh(t *testing.T) {
 	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), &fakePullRequestDetailLoader{})
 	summary := githubcli.ToDomainPullRequestSummary(githubcli.PullRequest{Title: "First PR", Number: 42, Repository: githubcli.Repository{NameWithOwner: "acme/widgets"}})
 
 	actual := Update(subject, MsgRefreshPullRequestRequested{Target: pullRequestActionTarget{repository: "acme/widgets", number: 42}, Summary: summary})
 
-	if len(actual) != 1 {
-		t.Fatalf("expected one command, actual %d", len(actual))
-	}
-	if _, ok := actual[0].(reloadPullRequestsTabCmd); !ok {
-		t.Fatalf("expected a reloadPullRequestsTabCmd, actual %T", actual[0])
+	if len(actual) != 0 {
+		t.Fatalf("expected no list reload command, actual %v", actual)
 	}
 	if !subject.manualRefreshState.pullRequestDetailPending["acme/widgets#42"] {
 		t.Fatal("expected the visible pull request detail to be registered for manual refresh")
 	}
-	if !subject.manualRefreshState.pullRequestListPending[subject.model.ActivePullRequestTab()] {
-		t.Fatalf("expected the active pull request tab %v to be registered for manual refresh", subject.model.ActivePullRequestTab())
+	if subject.manualRefreshState.pullRequestListPending[subject.model.ActivePullRequestTab()] {
+		t.Fatalf("expected the active pull request tab %v not to refresh", subject.model.ActivePullRequestTab())
 	}
 	if subject.manualRefreshState.feedback == nil {
 		t.Fatal("expected manual refresh feedback state to be initialized")
 	}
-	if actualPendingOperations := subject.manualRefreshState.feedback.pendingOperations; actualPendingOperations != 2 {
-		t.Fatalf("expected two pending manual refresh operations, actual %d", actualPendingOperations)
+	if actualPendingOperations := subject.manualRefreshState.feedback.pendingOperations; actualPendingOperations != 1 {
+		t.Fatalf("expected one pending manual refresh operation, actual %d", actualPendingOperations)
 	}
 }
 

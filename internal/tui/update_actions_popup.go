@@ -459,12 +459,8 @@ func (program *Program) applyRefreshPullRequestRequested(message MsgRefreshPullR
 		}
 	}
 	program.invalidatePersistentPullRequest(target.repository, target.number)
-	program.beginManualPullRequestRefresh(summary, program.model.ActivePullRequestTab())
-
-	if program.reviewModeActive() {
-		return nil
-	}
-	return []Cmd{reloadPullRequestsTabCmd{tab: program.model.ActivePullRequestTab()}}
+	program.beginManualPullRequestRefresh(summary)
+	return nil
 }
 
 func (program *Program) applyPullRequestTitleEditApplied(message MsgPullRequestTitleEditApplied) []Cmd {

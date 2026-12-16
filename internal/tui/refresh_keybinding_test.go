@@ -540,7 +540,7 @@ func TestRefreshActiveView_GivenNotificationsFocus_WhenPressingAltRAndTheReloadI
 	then_statusLineDoesNotContain(t, gui, notificationsRefreshSuccessMessage)
 }
 
-func TestRefreshActiveView_GivenPullRequestDetailFocus_WhenPressingAltRAndTheRefreshIsAsync_ThenItKeepsShowingCommandsUntilTheListAndDetailReloadFinish(t *testing.T) {
+func TestRefreshActiveView_GivenPullRequestDetailFocus_WhenPressingAltRAndTheRefreshIsAsync_ThenItRefreshesOnlyTheSelectedPR(t *testing.T) {
 	loader := &fakePullRequestDetailLoader{
 		myPullRequests: []githubcli.PullRequest{{
 			Title:      "Refreshed PR",
@@ -587,8 +587,8 @@ func TestRefreshActiveView_GivenPullRequestDetailFocus_WhenPressingAltRAndTheRef
 	actualErr = handler(gui, detailView)
 	then_noError(t, actualErr)
 
-	if len(asyncRunner.runs) != 2 {
-		t.Fatalf("expected one queued list refresh and one queued detail refresh, actual %d", len(asyncRunner.runs))
+	if len(asyncRunner.runs) != 1 {
+		t.Fatalf("expected one queued detail refresh, actual %d", len(asyncRunner.runs))
 	}
 	if len(loader.listPullRequestCommands) != 0 {
 		t.Fatalf("expected the pull request list command to wait for the queued run, actual %v", loader.listPullRequestCommands)
@@ -597,21 +597,17 @@ func TestRefreshActiveView_GivenPullRequestDetailFocus_WhenPressingAltRAndTheRef
 		t.Fatalf("expected the pull request detail call to wait for the queued run, actual %v", loader.detailCalls)
 	}
 	then_statusLineContains(t, gui, string(loadingSpinnerFrames[0]))
-	then_statusLineContains(t, gui, "Refreshing PR list")
+	then_statusLineContains(t, gui, "Refreshing PR")
+	then_statusLineDoesNotContain(t, gui, "Refreshing PR list")
 	then_statusLineDoesNotContain(t, gui, pullRequestRefreshSuccessMessage)
 
 	given_runQueuedAsync(t, asyncRunner, 0)
 
-	then_statusLineContains(t, gui, "Refreshing PR list")
-	then_statusLineDoesNotContain(t, gui, pullRequestRefreshSuccessMessage)
-
-	given_runQueuedAsync(t, asyncRunner, 1)
-
 	if !reflect.DeepEqual(loader.detailCalls, []string{"acme/widgets#42"}) {
 		t.Fatalf("expected detail refresh calls %v, actual %v", []string{"acme/widgets#42"}, loader.detailCalls)
 	}
-	if len(loader.listPullRequestCommands) != 1 {
-		t.Fatalf("expected one pull request list refresh call, actual %d", len(loader.listPullRequestCommands))
+	if len(loader.listPullRequestCommands) != 0 {
+		t.Fatalf("expected no pull request list refresh call, actual %d", len(loader.listPullRequestCommands))
 	}
 	then_statusLineContains(t, gui, pullRequestRefreshSuccessMessage)
 }
