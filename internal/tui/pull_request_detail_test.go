@@ -127,7 +127,7 @@ func TestRenderPullRequestDetailHeader_GivenRichMetadata_WhenFormatting_ThenItSt
 	}
 }
 
-func TestPullRequestDetailCommentCount_GivenInlineCommentThreadsAndRestInlineComments_WhenCounting_ThenItCountsThreadCommentsWithoutDoubleCounting(t *testing.T) {
+func TestPullRequestDetailActivityCount_GivenInlineCommentThreadsAndRestInlineComments_WhenCounting_ThenItCountsEachThreadOnceWithoutDoubleCounting(t *testing.T) {
 	detail := githubcli.PullRequestDetail{
 		Number: 42,
 		Comments: []githubcli.PullRequestComment{{
@@ -143,14 +143,15 @@ func TestPullRequestDetailCommentCount_GivenInlineCommentThreadsAndRestInlineCom
 		}},
 	}
 
-	actual := pullRequestDetailCommentCount(detail)
+	actual := pullRequestDetailActivityCount(detail)
 
-	if actual != 3 {
-		t.Fatalf("expected comment count %d, actual %d", 3, actual)
+	expected := 2
+	if actual != expected {
+		t.Fatalf("expected activity count %d, actual %d", expected, actual)
 	}
 }
 
-func TestPullRequestDetailCommentCount_GivenSubmittedReviewBodiesAndInlineCommentThreads_WhenCounting_ThenItIncludesNonEmptyReviewBodiesWithoutCountingEmptyReviews(t *testing.T) {
+func TestPullRequestDetailActivityCount_GivenSubmittedReviewBodiesAndInlineCommentThreads_WhenCounting_ThenItIncludesNonEmptyReviewBodiesWithoutCountingEmptyReviews(t *testing.T) {
 	detail := githubcli.PullRequestDetail{
 		Number: 42,
 		Comments: []githubcli.PullRequestComment{{
@@ -169,10 +170,11 @@ func TestPullRequestDetailCommentCount_GivenSubmittedReviewBodiesAndInlineCommen
 		}},
 	}
 
-	actual := pullRequestDetailCommentCount(detail)
+	actual := pullRequestDetailActivityCount(detail)
 
-	if actual != 4 {
-		t.Fatalf("expected comment count %d, actual %d", 4, actual)
+	expected := 3
+	if actual != expected {
+		t.Fatalf("expected activity count %d, actual %d", expected, actual)
 	}
 }
 

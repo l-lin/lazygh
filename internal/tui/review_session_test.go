@@ -1546,7 +1546,7 @@ func TestReviewMode_GivenItStartedFromPullRequestDetail_WhenExiting_ThenItRestor
 
 	detailView, actualErr := gui.View(viewDetailName)
 	then_noError(t, actualErr)
-	if !strings.Contains(detailView.Buffer(), "No comments yet.") {
+	if !strings.Contains(detailView.Buffer(), "No activity yet.") {
 		t.Fatalf("expected browser detail content to be restored, actual %q", detailView.Buffer())
 	}
 }

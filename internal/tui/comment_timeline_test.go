@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	gh "github.com/l-lin/lazygh/internal/github"
@@ -19,8 +20,30 @@ func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThr
 		Commits:              []gh.PullRequestCommit{{OID: "1111111", CommittedDate: opened}, {OID: "2222222", CommittedDate: "2026-01-03T00:00:00Z"}},
 	}}
 	actual := model.conversationSections()
+	if count := pullRequestDetailActivityCount(model.detail); count != len(actual) {
+		t.Fatalf("activity count %d, sections %d", count, len(actual))
+	}
 	if len(actual) != 4 || actual[0].inlineThread == nil || actual[1].review == nil || !strings.Contains(actual[2].header, "2222222") || actual[3].comment == nil {
 		t.Fatalf("unexpected timeline: %s", model.renderConversationsTab())
+	}
+}
+
+func TestActivityHeader_GivenDiscussionTime_WhenRendering_ThenItAlignsTheAgeWithoutWrapping(t *testing.T) {
+	now := time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)
+	header := renderBrowserDetailSectionHeader("Comment", false, "#ffffff")
+	for _, tc := range []struct {
+		age      time.Duration
+		width    int
+		expected string
+	}{
+		{30 * time.Second, 20, " Comment        now"},
+		{2 * time.Hour, 20, " Comment     2h ago"},
+		{2 * time.Hour, 12, " Comment"},
+	} {
+		actual := ansi.Strip(renderActivityHeader(header, now.Add(-tc.age), now, tc.width))
+		if actual != tc.expected {
+			t.Errorf("expected %q, actual %q", tc.expected, actual)
+		}
 	}
 }
 

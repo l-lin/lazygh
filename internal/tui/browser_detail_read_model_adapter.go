@@ -81,7 +81,7 @@ func (program *Program) currentPullRequestConversationSections(summary any, deta
 func (program *Program) renderCurrentPullRequestConversationsTab(summary any, detail any, width int) string {
 	document := program.currentPullRequestConversationDocument(summary, detail, width)
 	if len(document.sections) == 0 {
-		return "No comments yet."
+		return "No activity yet."
 	}
 	return document.text
 }

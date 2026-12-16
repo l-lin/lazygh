@@ -528,7 +528,7 @@ func TestReplyToInlineComment_GivenCommentsTabSubmit_WhenPostingReply_ThenItKeep
 	if strings.Contains(detailView.Buffer(), string(loadingSpinnerFrames[0])) {
 		t.Fatalf("expected detail buffer to avoid the loading spinner %q, actual %q", string(loadingSpinnerFrames[0]), detailView.Buffer())
 	}
-	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (3)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 1)
+	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (2)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 1)
 }
 
 func TestReplyToInlineComment_GivenChangesTabSubmit_WhenPostingReply_ThenItKeepsTheRenderedDiffVisibleWhileQueueingBackgroundRefreshes(t *testing.T) {
@@ -594,7 +594,7 @@ func TestReplyToInlineComment_GivenChangesTabSubmit_WhenPostingReply_ThenItKeeps
 	if strings.Contains(detailView.Buffer(), string(loadingSpinnerFrames[0])) {
 		t.Fatalf("expected detail buffer to avoid the loading spinner %q, actual %q", string(loadingSpinnerFrames[0]), detailView.Buffer())
 	}
-	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (3)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 3)
+	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (2)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 3)
 }
 
 func TestReplyToInlineComment_GivenReviewModeSubmit_WhenPostingReply_ThenItKeepsTheRenderedDiffVisibleWhileQueueingABackgroundRefresh(t *testing.T) {

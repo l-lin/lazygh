@@ -47,7 +47,7 @@ func (model browserDetailReadModel) conversationDocument() browserConversationDo
 func (model browserDetailReadModel) renderConversationsTab() string {
 	document := model.conversationDocument()
 	if len(document.sections) == 0 {
-		return "No comments yet."
+		return "No activity yet."
 	}
 	return document.text
 }

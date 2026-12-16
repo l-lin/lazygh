@@ -1,21 +1,28 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	githubdomain "github.com/l-lin/lazygh/internal/github"
+	"github.com/l-lin/lazygh/internal/theme"
 )
 
 func buildPullRequestConversationSections(summary githubdomain.PullRequest, detail githubdomain.PullRequestDetail, width int, markdownRenderer MarkdownRenderer, wordWrapEnabled bool, connectedUserLogin string, collapsedSectionStates map[string]bool) []browserDetailSection {
 	sections := buildPullRequestDiscussionSections(summary, detail, width, markdownRenderer, wordWrapEnabled, connectedUserLogin, collapsedSectionStates)
+	now := time.Now()
+	for i := range sections {
+		section := &sections[i]
+		section.header = renderActivityHeader(section.header, section.activityTime, now, width)
+	}
 	// GitHub supplies commit dates, not the time a commit joined the PR.
 	if opened, ok := parsePullRequestCommitTimestamp(detail.CreatedAt); ok {
 		for _, commit := range detail.Commits {
-			posted, ok := pullRequestCommitSortTime(commit)
-			if !ok || !posted.After(opened) || strings.TrimSpace(commit.OID) == "" {
+			posted, ok := activityCommitTime(commit, opened)
+			if !ok {
 				continue
 			}
 			sections = append(sections, browserDetailSection{
@@ -28,6 +35,36 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 	}
 	slices.SortStableFunc(sections, func(a, b browserDetailSection) int { return b.activityTime.Compare(a.activityTime) })
 	return sections
+}
+
+func activityCommitTime(commit githubdomain.PullRequestCommit, opened time.Time) (time.Time, bool) {
+	posted, ok := pullRequestCommitSortTime(commit)
+	return posted, ok && posted.After(opened) && strings.TrimSpace(commit.OID) != ""
+}
+
+func renderActivityHeader(header string, posted, now time.Time, width int) string {
+	if posted.IsZero() {
+		return header
+	}
+	age := now.Sub(posted)
+	label := "now"
+	const day = 24 * time.Hour
+	for _, unit := range []struct {
+		duration time.Duration
+		suffix   string
+	}{
+		{365 * day, "y"}, {30 * day, "mo"}, {7 * day, "w"}, {day, "d"}, {time.Hour, "h"}, {time.Minute, "m"},
+	} {
+		if age >= unit.duration {
+			label = fmt.Sprintf("%d%s ago", age/unit.duration, unit.suffix)
+			break
+		}
+	}
+	gap := width - ansi.StringWidth(header) - len(label)
+	if gap < 2 {
+		return header
+	}
+	return header + strings.Repeat(" ", gap) + styleText(label, foregroundColorEscape(theme.InactiveTitleHex))
 }
 
 func discussionTime(value string) time.Time {

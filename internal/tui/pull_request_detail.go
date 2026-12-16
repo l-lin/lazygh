@@ -48,7 +48,7 @@ type pullRequestDetailResult struct {
 func (tab DetailTab) Label() string {
 	switch tab {
 	case CommentsDetailTab:
-		return strings.TrimSpace(detailCommentsIcon) + " Comments"
+		return strings.TrimSpace(detailCommentsIcon) + " Activities"
 	case CommitsDetailTab:
 		return detailCommitsIcon + " Commits"
 	case ChangesDetailTab:

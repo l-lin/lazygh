@@ -466,17 +466,21 @@ func buildPullRequestCommentsRenderedSectionsWithWordWrap(comments []githubdomai
 	return sections
 }
 
-func pullRequestDetailCommentCount(detail any) int {
+func pullRequestDetailActivityCount(detail any) int {
 	detailValue, ok := toDomainPullRequestDetail(detail)
 	if !ok {
 		return 0
 	}
 	count := len(detailValue.Comments) + len(visiblePullRequestReviewBodies(detailValue.Reviews))
-	if len(detailValue.InlineCommentThreads) > 0 {
-		for _, inlineThread := range detailValue.InlineCommentThreads {
-			count += len(inlineThread.Comments)
+	if opened, ok := parsePullRequestCommitTimestamp(detailValue.CreatedAt); ok {
+		for _, commit := range detailValue.Commits {
+			if _, visible := activityCommitTime(commit, opened); visible {
+				count++
+			}
 		}
-		return count
+	}
+	if len(detailValue.InlineCommentThreads) > 0 {
+		return count + len(detailValue.InlineCommentThreads)
 	}
 	return count + len(detailValue.InlineComments)
 }

@@ -107,11 +107,11 @@ func (program *Program) detailTabLabel(tab DetailTab) string {
 
 	switch tab {
 	case CommentsDetailTab:
-		commentCount, ok := program.selectedPullRequestDetailCommentCount()
+		activityCount, ok := program.selectedPullRequestDetailActivityCount()
 		if !ok {
 			return label
 		}
-		return fmt.Sprintf("%s (%d)", label, commentCount)
+		return fmt.Sprintf("%s (%d)", label, activityCount)
 	case CommitsDetailTab:
 		commitCount, ok := program.selectedPullRequestDetailCommitCount()
 		if !ok {
@@ -131,12 +131,12 @@ func (program *Program) detailTabLabel(tab DetailTab) string {
 	}
 }
 
-func (program *Program) selectedPullRequestDetailCommentCount() (int, bool) {
+func (program *Program) selectedPullRequestDetailActivityCount() (int, bool) {
 	detail, ok := program.selectedPullRequestDetailForTabs()
 	if !ok {
 		return 0, false
 	}
-	return pullRequestDetailCommentCount(detail), true
+	return pullRequestDetailActivityCount(detail), true
 }
 
 func (program *Program) selectedPullRequestDetailCommitCount() (int, bool) {

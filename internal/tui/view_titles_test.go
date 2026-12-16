@@ -9,7 +9,7 @@ func TestDetailTabLabel_GivenEachBrowserTab_WhenFormatting_ThenItPrefixesTheLabe
 		expected string
 	}{
 		{name: "description", tab: DescriptionDetailTab, expected: iconDescription + " Description"},
-		{name: "comments", tab: CommentsDetailTab, expected: iconComment + " Comments"},
+		{name: "comments", tab: CommentsDetailTab, expected: iconComment + " Activities"},
 		{name: "commits", tab: CommitsDetailTab, expected: iconCommit + " Commits"},
 		{name: "changes", tab: ChangesDetailTab, expected: iconChanges + " Changes"},
 	}

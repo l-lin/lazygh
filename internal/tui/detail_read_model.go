@@ -175,7 +175,7 @@ func (model detailReadModel) pullRequestContent() string {
 	switch model.activeTab {
 	case CommentsDetailTab:
 		if !model.pullRequestConversationKnown || len(model.pullRequestConversationDocument.sections) == 0 {
-			return "No comments yet."
+			return "No activity yet."
 		}
 		return model.pullRequestConversationDocument.text
 	case CommitsDetailTab:
