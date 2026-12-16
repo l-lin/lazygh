@@ -95,7 +95,7 @@ func (cmd renderMermaidCmd) render() msgMermaidRendered {
 		return msgMermaidRendered{key: cmd.key, err: err}
 	}
 	size, err := png.DecodeConfig(bytes.NewReader(diagram.png))
-	return msgMermaidRendered{key: cmd.key, err: err, image: loadedDetailImage{pixelWidth: size.Width, pixelHeight: size.Height, pngData: diagram.png}}
+	return msgMermaidRendered{key: cmd.key, err: err, image: loadedDetailImage{pixelWidth: size.Width, pixelHeight: size.Height, pngData: diagram.png, labels: diagram.labels}}
 }
 
 func (store *memoryDetailImageStore) finishMermaid(msg msgMermaidRendered) {

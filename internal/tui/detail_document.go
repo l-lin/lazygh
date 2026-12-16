@@ -74,7 +74,7 @@ func newDetailDocumentFromLines(lines []detailDocumentLine, width int, wrap bool
 			if control.image == nil {
 				continue
 			}
-			document.images = append(document.images, detailImagePlacement{line: lineIndex, column: control.column, imageID: control.image.imageID, columns: control.image.columns, rows: control.image.rows})
+			document.images = append(document.images, detailImagePlacement{line: lineIndex, column: control.column, labels: control.image.labels, imageID: control.image.imageID, columns: control.image.columns, rows: control.image.rows})
 		}
 
 		owningHeaderLine := -1

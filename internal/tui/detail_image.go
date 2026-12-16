@@ -26,6 +26,7 @@ const (
 )
 
 type detailImagePlacement struct {
+	labels  string
 	line    int
 	column  int
 	imageID uint32
@@ -34,6 +35,7 @@ type detailImagePlacement struct {
 }
 
 type detailImageSpec struct {
+	labels  string
 	imageID uint32
 	columns int
 	rows    int
@@ -45,6 +47,7 @@ type styledTextControl struct {
 }
 
 type loadedDetailImage struct {
+	labels      string
 	imageID     uint32
 	pixelWidth  int
 	pixelHeight int
@@ -52,6 +55,7 @@ type loadedDetailImage struct {
 }
 
 type storedDetailImage struct {
+	labels      string
 	imageID     uint32
 	pixelWidth  int
 	pixelHeight int
@@ -147,7 +151,7 @@ func (store *memoryDetailImageStore) Store(source string, image loadedDetailImag
 		imageID = store.nextImageID
 		store.nextImageID++
 	}
-	storedImage := storedDetailImage{imageID: imageID, pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight, pngData: append([]byte(nil), image.pngData...)}
+	storedImage := storedDetailImage{labels: image.labels, imageID: imageID, pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight, pngData: append([]byte(nil), image.pngData...)}
 	store.imagesBySource[trimmedSource] = storedImage
 	store.imagesByID[imageID] = storedImage
 	return storedImage
@@ -361,7 +365,11 @@ func (manager *protocolDetailImageManager) Sync(images []detailImagePlacement) {
 }
 
 func encodeDetailImageMarker(spec detailImageSpec) string {
-	return fmt.Sprintf("\x1b]%s;i=%d;c=%d;r=%d\x1b\\", detailImageOSCCommand, spec.imageID, spec.columns, spec.rows)
+	labels := ""
+	if spec.labels != "" {
+		labels = ";l=" + base64.RawStdEncoding.EncodeToString([]byte(spec.labels))
+	}
+	return fmt.Sprintf("\x1b]%s;i=%d;c=%d;r=%d%s\x1b\\", detailImageOSCCommand, spec.imageID, spec.columns, spec.rows, labels)
 }
 
 func parseDetailImageMarkerSequence(text string, startIndex int) (detailImageSpec, int, bool) {
@@ -381,6 +389,13 @@ func parseDetailImageMarkerSequence(text string, startIndex int) (detailImageSpe
 	for part := range strings.SplitSeq(strings.TrimPrefix(sequenceBody, detailImageOSCCommand+";"), ";") {
 		key, value, found := strings.Cut(part, "=")
 		if !found {
+			continue
+		}
+		if key == "l" {
+			labels, err := base64.RawStdEncoding.DecodeString(value)
+			if err == nil {
+				spec.labels = string(labels)
+			}
 			continue
 		}
 		parsedValue, actualErr := parseInteger(value)

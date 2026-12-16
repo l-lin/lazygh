@@ -72,7 +72,7 @@ func TestMermaid_GivenRepeatedDiagram_WhenRendered_ThenReuseLocalImageAndFitWidt
 	actual := newDetailDocument(render(100), 100)
 	narrow := newDetailDocument(render(12), 12)
 	unwrapped := newDetailDocument(renderPullRequestDescriptionWithWordWrap(githubdomain.PullRequest{}, githubdomain.PullRequestDetail{Body: source}, renderer, 12, false), 12)
-	if len(unwrapped.images) != 2 || unwrapped.images[0].columns != 12 {
+	if len(unwrapped.images) != 2 || unwrapped.images[0].columns != 11 {
 		t.Fatal(unwrapped.images)
 	}
 	state := detailViewState{}
@@ -85,7 +85,7 @@ func TestMermaid_GivenRepeatedDiagram_WhenRendered_ThenReuseLocalImageAndFitWidt
 	if !strings.Contains(string(actual.lines[state.cursor.line]), "After") {
 		t.Fatal("lost position between repeated diagrams")
 	}
-	if len(actual.images) != 2 || len(narrow.images) != 2 || actual.images[0].imageID != actual.images[1].imageID || actual.images[0].columns >= 100 || narrow.images[0].columns != 12 || store.nextMermaid() != nil {
+	if len(actual.images) != 2 || len(narrow.images) != 2 || actual.images[0].imageID != actual.images[1].imageID || actual.images[0].columns >= 100 || narrow.images[0].columns != 11 || store.nextMermaid() != nil {
 		t.Fatalf("%+v %+v %q", actual.images, narrow.images, render(100))
 	}
 	if !strings.Contains(string(actual.text), "After") || strings.Contains(string(actual.text), "graph") {
@@ -103,7 +103,16 @@ func TestMermaid_GivenIndentedDiagram_WhenWidthIsLimited_ThenFitRemainingColumns
 		store.finishMermaid(store.nextMermaid().render())
 		actual := newDetailDocument(render(), 16)
 		if len(actual.images) != 1 || actual.images[0].column+actual.images[0].columns > 16 || actual.images[0].line == 0 {
-			t.Errorf("%q %+v", render(), actual.images)
+			t.Fatalf("%q %+v", render(), actual.images)
+		}
+		ranges := detailSearchMatchRanges(actual.searchMatches("A"))
+		image := actual.images[0]
+		for i := range image.rows {
+			row := actual.rows[actual.lineStartRows[image.line+i]]
+			line := renderDetailRow(actual, row, ranges, detailViewState{})
+			if !strings.Contains(line, backgroundColorEscape(theme.SearchHighlightHex)+"⠀") || ansi.StringWidth(line) != image.column+image.columns {
+				t.Fatalf("prefix %q row %d: %q", prefix, i, line)
+			}
 		}
 	}
 }

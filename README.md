@@ -102,6 +102,19 @@ Refresh rows show the PR or search-tab index, execution time, queue wait, and ow
 
 These are separate measurements, not per-command refresh attribution. They help distinguish queue pressure from slow commands without changing transport. History retains display-safe command text, not stdout, stderr, stdin, or raw GraphQL queries.
 
+### Mermaid diagrams
+
+By default, `lazygh` renders supported flowcharts and sequence diagrams in fenced `mermaid` blocks in read-only PR views.
+It renders diagrams locally in memory. Inline display requires a terminal that supports the Kitty graphics protocol.
+
+Search matches visible labels, participant names, and messages. Each matching diagram counts once.
+The search color marks its left edge. Use `n` and `N` to move between matches.
+
+If graphics are unavailable or rendering fails, `lazygh` shows the reason and the searchable source.
+This also applies to unsupported syntax, missing fonts, and diagrams that exceed rendering limits.
+
+To show only the source without notices, set `mermaid = false` under `[display]`.
+
 ### Images
 
 `lazygh` renders markdown images and supported HTML `<img>` tags in detail views, only if your terminal support [kitty image protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -9,6 +10,7 @@ import (
 type detailSearchMatch struct {
 	start     detailPosition
 	endColumn int
+	imageRows int
 }
 
 func (document detailDocument) searchMatches(query string) []detailSearchMatch {
@@ -30,6 +32,16 @@ func (document detailDocument) searchMatches(query string) []detailSearchMatch {
 		}
 	}
 
+	for _, image := range document.images {
+		if image.labels == "" || !pattern.MatchString(image.labels) {
+			continue
+		}
+		column := max(0, image.column-1)
+		matches = append(matches, detailSearchMatch{start: detailPosition{line: image.line, column: column}, endColumn: column + 1, imageRows: min(image.rows, len(document.lines)-image.line)})
+	}
+	if len(document.images) > 0 {
+		slices.SortStableFunc(matches, func(a, b detailSearchMatch) int { return document.comparePositions(a.start, b.start) })
+	}
 	return matches
 }
 
@@ -49,7 +61,10 @@ func detailSearchMatchRanges(matches []detailSearchMatch) map[int][]detailColumn
 
 	matchRanges := make(map[int][]detailColumnRange)
 	for _, match := range matches {
-		matchRanges[match.start.line] = append(matchRanges[match.start.line], detailColumnRange{start: match.start.column, end: match.endColumn})
+		for offset := range max(1, match.imageRows) {
+			line := match.start.line + offset
+			matchRanges[line] = append(matchRanges[line], detailColumnRange{start: match.start.column, end: match.endColumn})
+		}
 	}
 
 	return matchRanges

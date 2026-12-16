@@ -179,11 +179,17 @@ func replaceRenderedMarkdownImages(rendered string, width int, imageStore detail
 		}
 
 		available := width
+		indent := 0
 		if strings.HasPrefix(imageToken.imageURL, "mermaid:") {
 			prefix := rendered[strings.LastIndexByte(rendered[:index], '\n')+1 : index]
-			available -= ansi.StringWidth(prefix)
+			indent = ansi.StringWidth(prefix)
+			available -= indent
 		}
-		builder.WriteString(renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, available, imageStore, imageProtocol, terminalCellSize))
+		block := renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, available, imageStore, imageProtocol, terminalCellSize)
+		if indent > 0 {
+			block = strings.ReplaceAll(block, "\n", "\n"+strings.Repeat(" ", indent))
+		}
+		builder.WriteString(block)
 		index = afterURLIndex
 	}
 
@@ -273,15 +279,21 @@ func renderRenderedMarkdownImageBlock(altText string, imageURL string, width int
 		cellWidth = 8
 		cellHeight = 16
 	}
+	// Keep the search color outside the opaque Kitty pixels.
+	gutter := ""
+	if storedImage.labels != "" && width > 1 {
+		gutter = "⠀"
+		width--
+	}
 	imageColumns, imageRows := imageProtocol.Bounds(width, storedImage.pixelWidth, storedImage.pixelHeight, cellWidth, cellHeight)
 	if imageColumns < 1 || imageRows < 1 {
 		return fallback
 	}
 
 	lines := make([]string, 0, imageRows)
-	lines = append(lines, encodeDetailImageMarker(detailImageSpec{imageID: storedImage.imageID, columns: imageColumns, rows: imageRows}))
+	lines = append(lines, gutter+encodeDetailImageMarker(detailImageSpec{labels: storedImage.labels, imageID: storedImage.imageID, columns: imageColumns, rows: imageRows}))
 	for row := 1; row < imageRows; row++ {
-		lines = append(lines, ansiReset)
+		lines = append(lines, gutter+ansiReset)
 	}
 	return strings.Join(lines, "\n")
 }
