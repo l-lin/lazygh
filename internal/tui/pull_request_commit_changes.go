@@ -24,7 +24,26 @@ func (program *Program) selectedPullRequestCommitActionTarget() (pullRequestComm
 	}
 
 	actionContext := program.actionContext()
-	if actionContext.ActiveView.Focus != FocusDetailView || actionContext.IsReviewContext() || actionContext.MainView.ContentKind != MainContentKindPullRequestDetail || actionContext.ActiveDetailTab != CommitsDetailTab {
+	if actionContext.ActiveView.Focus != FocusDetailView || actionContext.IsReviewContext() || actionContext.MainView.ContentKind != MainContentKindPullRequestDetail {
+		return pullRequestCommitActionTarget{}, false
+	}
+
+	if actionContext.ActiveDetailTab == CommentsDetailTab {
+		summary, ok := program.selectedPullRequestSummaryForDetail()
+		if !ok {
+			return pullRequestCommitActionTarget{}, false
+		}
+		result, ok := program.pullRequestDetailForSummary(summary)
+		if !ok || result.err != nil {
+			return pullRequestCommitActionTarget{}, false
+		}
+		cursor, ok := program.browserConversationSectionAtCursor(summary, result.detail, program.detailState.wrapWidth, program.detailState.viewState.cursor.line)
+		if !ok || cursor.section.commit == nil {
+			return pullRequestCommitActionTarget{}, false
+		}
+		return pullRequestCommitActionTarget{summary: summary, commit: *cursor.section.commit}, true
+	}
+	if actionContext.ActiveDetailTab != CommitsDetailTab {
 		return pullRequestCommitActionTarget{}, false
 	}
 

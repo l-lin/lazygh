@@ -1,0 +1,65 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+	gh "github.com/l-lin/lazygh/internal/github"
+	"github.com/l-lin/lazygh/internal/githubcli"
+)
+
+func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThreadPosition(t *testing.T) {
+	const opened = "2026-01-01T00:00:00Z"
+	model := browserDetailReadModel{width: 80, markdownRenderer: &fakeMarkdownRenderer{}, detail: gh.PullRequestDetail{
+		CreatedAt:            opened,
+		Comments:             []gh.PullRequestComment{{Body: "general", CreatedAt: "2026-01-02T00:00:00Z"}},
+		Reviews:              []gh.PullRequestReview{{Body: "review", SubmittedAt: "2026-01-04T00:00:00Z"}},
+		InlineCommentThreads: []gh.PullRequestReviewThread{{Path: "a.go", Comments: []gh.PullRequestComment{{Body: "first", CreatedAt: opened}, {Body: "reply", CreatedAt: "2026-01-05T00:00:00Z"}}}},
+		Commits:              []gh.PullRequestCommit{{OID: "1111111", CommittedDate: opened}, {OID: "2222222", CommittedDate: "2026-01-03T00:00:00Z"}},
+	}}
+	actual := model.conversationSections()
+	if len(actual) != 4 || actual[0].inlineThread == nil || actual[1].review == nil || !strings.Contains(actual[2].header, "2222222") || actual[3].comment == nil {
+		t.Fatalf("unexpected timeline: %s", model.renderConversationsTab())
+	}
+}
+
+func TestCommentTimeline_GivenOnlyCommits_WhenResizing_ThenEachCommitFitsOneRow(t *testing.T) {
+	model := browserDetailReadModel{detail: gh.PullRequestDetail{CreatedAt: "2026-01-01T00:00:00Z", Commits: []gh.PullRequestCommit{{OID: "ab279f312", MessageHeadline: strings.Repeat("界", 60), AuthoredDate: "2026-01-02T15:04:00Z"}}}}
+	for width, expected := range map[int]string{80: "2026-01-02 15:04 UTC", 36: "2026-01-02", 24: "…"} {
+		model.width = width
+		actual := ansi.Strip(model.renderConversationsTab())
+		if !strings.HasPrefix(actual, iconCommit+" ab279f3 ") || !strings.HasSuffix(actual, expected) || ansi.StringWidth(actual) > width || strings.Contains(actual, "\n") {
+			t.Errorf("width %d: %q", width, actual)
+		}
+	}
+}
+
+func TestCommentTimeline_GivenCommitSubject_WhenSelectingCommitActions_ThenBothTargetTheFullSHA(t *testing.T) {
+	detail := given_pullRequestDetailWithCommitsForCommitChangesTests()
+	detail.CreatedAt = "2026-05-01T00:00:00Z"
+	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), &fakePullRequestDetailLoader{details: map[string]githubcli.PullRequestDetail{"acme/widgets#42": detail}})
+	opener := &fakeLinkOpener{}
+	subject.linkOpener = opener
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+	then_noError(t, subject.layout(gui))
+	then_noError(t, subject.openDetail(gui, nil))
+	then_noError(t, subject.nextDetailTab(gui, nil))
+	view, err := gui.View(viewDetailName)
+	then_noError(t, err)
+	given_cursorOnDetailText(t, subject, view, "newer commit")
+	expected := detail.Commits[0].OID
+	then_noError(t, subject.afterStateChange(gui))
+	for _, key := range "gxgf" {
+		handler := given_handlerForBinding(t, subject.keybindingSpecs(), viewDetailName, key)
+		then_noError(t, handler(gui, view))
+	}
+	if actual := opener.urls; len(actual) != 1 || !strings.HasSuffix(actual[0], expected) {
+		t.Fatalf("gx targets: %v", actual)
+	}
+	if actual := subject.detailState.commitDiffTab.commitOID; actual != expected {
+		t.Fatalf("gf target: %q", actual)
+	}
+}

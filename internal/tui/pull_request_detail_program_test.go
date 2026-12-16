@@ -1089,7 +1089,7 @@ func TestBrowserMode_GivenInlineThreadConversations_WhenRendering_ThenItCollapse
 						Comments: []githubcli.PullRequestComment{{
 							Author:    &githubcli.PullRequestCommentAuthor{Login: "reviewer-resolved"},
 							Body:      "Resolved thread body",
-							CreatedAt: "2026-04-18T10:00:00Z",
+							CreatedAt: "2026-04-18T11:00:00Z",
 							DiffHunk:  "@@ -42,2 +42,2 @@\n \"deny\": []\n-\"model\": \"opusplan\",\n+\"model\": \"opus\",",
 						}},
 					},

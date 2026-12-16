@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	githubdomain "github.com/l-lin/lazygh/internal/github"
 	"github.com/l-lin/lazygh/internal/theme"
@@ -17,6 +18,8 @@ type browserDetailSection struct {
 	collapsed                    bool
 	overviewBlockTitle           string
 	overviewEntries              []pullRequestOverviewEntry
+	activityTime                 time.Time
+	commit                       *githubdomain.PullRequestCommit
 	comment                      *githubdomain.PullRequestComment
 	review                       *githubdomain.PullRequestReview
 	inlineComment                *githubdomain.PullRequestInlineComment
@@ -165,7 +168,7 @@ func browserDescriptionOverviewStartLine(summary any, detail any) int {
 	return renderedTextLineCount(header) + 1
 }
 
-func buildPullRequestConversationSections(summary githubdomain.PullRequest, detail githubdomain.PullRequestDetail, width int, markdownRenderer MarkdownRenderer, wordWrapEnabled bool, connectedUserLogin string, collapsedSectionStates map[string]bool) []browserDetailSection {
+func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail githubdomain.PullRequestDetail, width int, markdownRenderer MarkdownRenderer, wordWrapEnabled bool, connectedUserLogin string, collapsedSectionStates map[string]bool) []browserDetailSection {
 	pullRequestKey := pullRequestDetailKey(summary.Repository, summary.Number)
 	visibleReviews := visiblePullRequestReviewBodies(detail.Reviews)
 	sections := make([]browserDetailSection, 0, len(detail.Comments)+len(visibleReviews)+maxInt(len(detail.InlineCommentThreads), len(detail.InlineComments)))
@@ -178,11 +181,12 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 		sectionID := browserDetailSectionID(pullRequestKey, "comment", index, comment.ID)
 		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 		sections = append(sections, browserDetailSection{
-			id:        sectionID,
-			header:    renderBrowserDetailSectionHeader(renderPullRequestCommentConversationTitle(comment), collapsed, theme.InactiveTitleHex),
-			body:      renderPullRequestCommentSectionForViewer(comment, body, width, connectedUserLogin),
-			collapsed: collapsed,
-			comment:   &comment,
+			id:           sectionID,
+			header:       renderBrowserDetailSectionHeader(renderPullRequestCommentConversationTitle(comment), collapsed, theme.InactiveTitleHex),
+			body:         renderPullRequestCommentSectionForViewer(comment, body, width, connectedUserLogin),
+			collapsed:    collapsed,
+			comment:      &comment,
+			activityTime: discussionTime(comment.CreatedAt),
 		})
 	}
 	for index, rawReview := range visibleReviews {
@@ -191,11 +195,12 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 		sectionID := browserDetailSectionID(pullRequestKey, "review", index, review.ID)
 		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 		sections = append(sections, browserDetailSection{
-			id:        sectionID,
-			header:    renderBrowserDetailSectionHeader(renderPullRequestReviewConversationTitle(review), collapsed, theme.InactiveTitleHex),
-			body:      renderPullRequestReviewSectionForViewer(review, body, width, connectedUserLogin),
-			collapsed: collapsed,
-			review:    &review,
+			id:           sectionID,
+			header:       renderBrowserDetailSectionHeader(renderPullRequestReviewConversationTitle(review), collapsed, theme.InactiveTitleHex),
+			body:         renderPullRequestReviewSectionForViewer(review, body, width, connectedUserLogin),
+			collapsed:    collapsed,
+			review:       &review,
+			activityTime: discussionTime(review.SubmittedAt),
 		})
 	}
 
@@ -211,6 +216,7 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 				body:                         renderPullRequestInlineCommentThreadBodyForViewerWithWordWrap(thread, markdownRenderer, width, wordWrapEnabled, connectedUserLogin),
 				collapsed:                    collapsed,
 				inlineThread:                 &thread,
+				activityTime:                 latestThreadActivity(thread),
 				inlineThreadBodyCommentIndex: inlineThreadBodyCommentIndexesForViewerWithWordWrap(thread, markdownRenderer, width, wordWrapEnabled, connectedUserLogin),
 			})
 		}
@@ -228,6 +234,7 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 			body:          renderPullRequestInlineCommentSectionForViewer(comment, body, width, connectedUserLogin),
 			collapsed:     collapsed,
 			inlineComment: &comment,
+			activityTime:  discussionTime(comment.CreatedAt),
 		})
 	}
 
