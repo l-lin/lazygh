@@ -174,7 +174,7 @@ func (store *memoryDetailImageStore) ImageByID(imageID uint32) (storedDetailImag
 }
 
 func (environmentKittyGraphicsSupport) Supported() bool {
-	if os.Getenv("KITTY_WINDOW_ID") != "" {
+	if os.Getenv("KITTY_WINDOW_ID") != "" || strings.EqualFold(os.Getenv("TERM_PROGRAM"), "rex") {
 		return true
 	}
 

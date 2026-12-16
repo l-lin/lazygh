@@ -14,7 +14,7 @@ Need the code map too? Read [ARCHITECTURE.md](./ARCHITECTURE.md).
 ## Prerequisites
 
 - [`gh`](https://cli.github.com/) to connect to GitHub. Private image loading uses your `gh` auth session.
-- A terminal with kitty graphics protocol support, such as Kitty or Ghostty, if you want inline images.
+- A terminal with kitty graphics protocol support, such as Kitty, Ghostty, or Rex, if you want inline images.
 - If you run `lazygh` inside `tmux`, enable passthrough with `set -g allow-passthrough on`.
 - [NerdFont](https://www.nerdfonts.com/) to get the icons.
 

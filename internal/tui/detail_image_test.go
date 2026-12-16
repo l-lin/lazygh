@@ -5,6 +5,28 @@ import (
 	"testing"
 )
 
+func TestGlamourMarkdownRenderer_GivenRex_WhenRendering_ThenEnableImagesAndMermaid(t *testing.T) {
+	t.Setenv("KITTY_WINDOW_ID", "")
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("TERM_PROGRAM", "rex")
+	store := newMemoryDetailImageStore()
+	store.Store("https://example.com/image.png", loadedDetailImage{pixelWidth: 40, pixelHeight: 20})
+	renderer := glamourMarkdownRenderer{imageStore: store, terminalCellSize: fixedTerminalCellSize{8, 16}}
+	source := "![Example](https://example.com/image.png)\n\n" + mermaidBlock
+	render := func() detailDocument {
+		return newDetailDocument(renderPullRequestMarkdown(source, "", renderer, 80, ""), 80)
+	}
+	pending := render()
+	job := store.nextMermaid()
+	if job == nil || len(pending.images) != 1 {
+		t.Fatalf("expected an image and a pending diagram: %s", string(pending.text))
+	}
+	store.finishMermaid(job.render())
+	if actual := render(); len(actual.images) != 2 {
+		t.Fatalf("expected both images: %s", string(actual.text))
+	}
+}
+
 func TestGlamourMarkdownRenderer_GivenALoadedImageAndKittyProtocol_WhenRendering_ThenItTracksAnImagePlacementWithoutFallbackText(t *testing.T) {
 	renderer := glamourMarkdownRenderer{
 		imageStore: &fakeDetailImageStore{
