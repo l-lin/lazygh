@@ -21,7 +21,7 @@ Headless tests catch document and state logic. They do not prove the terminal lo
    - render or document helpers
    - model or program tests
    - cache invalidation tests when theme or document caching changes
-2. Run the relevant tests, then `mise run fmt`, `mise run test`, and `mise run build`, unless the task is strictly visual triage.
+2. Run the relevant tests, then `mise run format`, `mise run test`, and `mise run build`, unless the task is strictly visual triage.
 3. Do one live TTY check when feasible. **REQUIRED SUB-SKILL:** Use `tmux` when the flow needs a persistent terminal, real keypresses, or concurrent inspection.
 4. Verify the exact user-visible surface that changed:
    - selected row and active frame
