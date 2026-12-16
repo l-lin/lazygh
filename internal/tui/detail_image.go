@@ -173,8 +173,12 @@ func (store *memoryDetailImageStore) ImageByID(imageID uint32) (storedDetailImag
 	return storedImage, ok
 }
 
+func isRexTerminal() bool {
+	return strings.EqualFold(os.Getenv("TERM_PROGRAM"), "rex")
+}
+
 func (environmentKittyGraphicsSupport) Supported() bool {
-	if os.Getenv("KITTY_WINDOW_ID") != "" || strings.EqualFold(os.Getenv("TERM_PROGRAM"), "rex") {
+	if os.Getenv("KITTY_WINDOW_ID") != "" || isRexTerminal() {
 		return true
 	}
 
@@ -206,6 +210,10 @@ func (kittyImageProtocol) Bounds(width int, pixelWidth int, pixelHeight int, cel
 		defaultCellHeight = 16
 	)
 
+	// Rex draws placeholder diacritics on the frame when an image fills the last column.
+	if isRexTerminal() {
+		width--
+	}
 	if width < minimumColumns {
 		width = minimumColumns
 	}

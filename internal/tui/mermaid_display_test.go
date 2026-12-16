@@ -56,6 +56,7 @@ func TestMermaid_GivenCacheLimit_WhenColorsAndSourceChange_ThenEvictOldImages(t 
 }
 
 func TestMermaid_GivenRepeatedDiagram_WhenRendered_ThenReuseLocalImageAndFitWidth(t *testing.T) {
+	t.Setenv("TERM_PROGRAM", "ghostty")
 	store := newMemoryDetailImageStore()
 	renderer := glamourMarkdownRenderer{imageStore: store, imageProtocol: kittyImageProtocol{support: fakeImageProtocolSupport{supported: true}}, terminalCellSize: fixedTerminalCellSize{8, 16}}
 	source := mermaidBlock + "\n\nAfter\n\n" + mermaidBlock
@@ -93,7 +94,8 @@ func TestMermaid_GivenRepeatedDiagram_WhenRendered_ThenReuseLocalImageAndFitWidt
 	}
 }
 
-func TestMermaid_GivenIndentedDiagram_WhenWidthIsLimited_ThenFitRemainingColumns(t *testing.T) {
+func TestMermaid_GivenRex_WhenWidthIsLimited_ThenKeepPlaceholdersOffTheRightBorder(t *testing.T) {
+	t.Setenv("TERM_PROGRAM", "rex")
 	for _, prefix := range []string{"", "> "} {
 		store := newMemoryDetailImageStore()
 		renderer := glamourMarkdownRenderer{imageStore: store, imageProtocol: kittyImageProtocol{support: fakeImageProtocolSupport{supported: true}}, terminalCellSize: fixedTerminalCellSize{8, 16}}
@@ -102,7 +104,7 @@ func TestMermaid_GivenIndentedDiagram_WhenWidthIsLimited_ThenFitRemainingColumns
 		render()
 		store.finishMermaid(store.nextMermaid().render())
 		actual := newDetailDocument(render(), 16)
-		if len(actual.images) != 1 || actual.images[0].column+actual.images[0].columns > 16 || actual.images[0].line == 0 {
+		if len(actual.images) != 1 || actual.images[0].column+actual.images[0].columns >= 16 || actual.images[0].line == 0 {
 			t.Fatalf("%q %+v", render(), actual.images)
 		}
 		ranges := detailSearchMatchRanges(actual.searchMatches("A"))
