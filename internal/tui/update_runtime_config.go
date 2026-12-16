@@ -35,6 +35,12 @@ func (program *Program) applyKeymapOverridesApplied(message MsgKeymapOverridesAp
 
 func (program *Program) applyDisplayConfigApplied(message MsgDisplayConfigApplied) {
 	program.setRuntimeDisplayConfig(message.Config)
+	if renderer, ok := program.markdownRenderer.(glamourMarkdownRenderer); ok && renderer.mermaidDisabled != message.Config.MermaidDisabled {
+		renderer.mermaidDisabled = message.Config.MermaidDisabled
+		program.markdownRenderer = renderer
+		program.invalidatePullRequestDetailDocumentCache()
+		program.invalidateReviewDiffRenderCache()
+	}
 	if !program.notificationsViewEnabled() && program.model.Focus() == FocusNotificationsView {
 		program.model.FocusPullRequestsView()
 	}

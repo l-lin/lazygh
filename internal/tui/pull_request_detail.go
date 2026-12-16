@@ -32,6 +32,7 @@ type MarkdownRenderer interface {
 }
 
 type glamourMarkdownRenderer struct {
+	mermaidDisabled  bool
 	imageStore       detailImageStore
 	imageProtocol    detailImageProtocol
 	terminalCellSize terminalCellSizeProvider

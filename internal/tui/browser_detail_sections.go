@@ -177,7 +177,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 
 	for index, rawComment := range detail.Comments {
 		comment := rawComment
-		body := renderMarkdownWithFallback(prepareMarkdownForImageRendering(comment.Body, comment.BodyHTML), markdownRenderer, renderWidth, "No comment body.")
+		body := renderPullRequestMarkdown(comment.Body, comment.BodyHTML, markdownRenderer, renderWidth, "No comment body.")
 		sectionID := browserDetailSectionID(pullRequestKey, "comment", index, comment.ID)
 		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 		sections = append(sections, browserDetailSection{
@@ -191,7 +191,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 	}
 	for index, rawReview := range visibleReviews {
 		review := rawReview
-		body := renderMarkdownWithFallback(prepareMarkdownForImageRendering(review.Body, ""), markdownRenderer, renderWidth, "No review body.")
+		body := renderPullRequestMarkdown(review.Body, "", markdownRenderer, renderWidth, "No review body.")
 		sectionID := browserDetailSectionID(pullRequestKey, "review", index, review.ID)
 		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 		sections = append(sections, browserDetailSection{

@@ -55,6 +55,7 @@ type CacheConfig struct {
 type DisplayConfig struct {
 	RepositoryStyle   string
 	NotificationsView bool
+	MermaidDisabled   bool
 }
 
 const (
@@ -92,6 +93,7 @@ type rawThemeConfig struct {
 type rawDisplayConfig struct {
 	RepositoryStyle   any `toml:"repository_style"`
 	NotificationsView any `toml:"notifications_view"`
+	Mermaid           any `toml:"mermaid"`
 }
 
 type rawPullRequestConfig struct {
@@ -263,7 +265,8 @@ func ResolveDisplayConfig(config DisplayConfig) DisplayConfig {
 	if style == "" {
 		style = RepositoryStyleOwnerName
 	}
-	return DisplayConfig{RepositoryStyle: style, NotificationsView: config.NotificationsView}
+	config.RepositoryStyle = style
+	return config
 }
 
 func ResolveLinksConfig(config LinksConfig) LinksConfig {
@@ -572,9 +575,11 @@ func normalizeStoryReviewConfig(raw rawStoryReviewConfig) story.Config {
 
 func normalizeDisplayConfig(raw rawDisplayConfig) DisplayConfig {
 	notificationsView, _ := raw.NotificationsView.(bool)
+	mermaid, configured := raw.Mermaid.(bool)
 	return DisplayConfig{
 		RepositoryStyle:   normalizeRepositoryStyle(normalizeOptionalString(raw.RepositoryStyle)),
 		NotificationsView: notificationsView,
+		MermaidDisabled:   configured && !mermaid,
 	}
 }
 

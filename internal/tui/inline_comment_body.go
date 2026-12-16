@@ -48,8 +48,7 @@ func renderInlineCommentBodyForThreadComment(comment githubdomain.PullRequestCom
 
 func renderInlineCommentBodyWithSuggestionContext(markdown string, renderedHTML string, suggestionContext githubdomain.PullRequestInlineComment, renderer MarkdownRenderer, width int) string {
 	renderPlan := prepareInlineCommentMarkdownRenderPlan(markdown, suggestionContext)
-	preparedMarkdown := prepareMarkdownForImageRendering(renderPlan.markdown, renderedHTML)
-	renderedBody := renderMarkdownWithFallback(preparedMarkdown, renderer, width, "No comment body.")
+	renderedBody := renderPullRequestMarkdown(renderPlan.markdown, renderedHTML, renderer, width, "No comment body.")
 	return renderInlineCommentSuggestionBlocks(renderedBody, renderPlan.suggestionBlocks)
 }
 
@@ -103,7 +102,7 @@ func prepareInlineCommentMarkdownWithSuggestionContext(markdown string, suggesti
 
 func prepareInlineCommentMarkdownRenderPlan(markdown string, suggestionContext githubdomain.PullRequestInlineComment) inlineCommentMarkdownRenderPlan {
 	normalized := strings.ReplaceAll(markdown, "\r", "")
-	if !strings.Contains(normalized, "```") {
+	if !strings.Contains(normalized, "```") || !strings.Contains(strings.ToLower(normalized), "suggestion") {
 		return inlineCommentMarkdownRenderPlan{markdown: markdown}
 	}
 
@@ -111,44 +110,39 @@ func prepareInlineCommentMarkdownRenderPlan(markdown string, suggestionContext g
 	lines := strings.Split(normalized, "\n")
 	preparedLines := make([]string, 0, len(lines))
 	suggestionBlocks := make([]inlineCommentSuggestionBlock, 0)
-	inFence := false
-	fenceInfo := ""
-	fenceLines := make([]string, 0)
-	for _, line := range lines {
-		trimmedLine := strings.TrimSpace(line)
-		if !inFence {
-			if strings.HasPrefix(trimmedLine, "```") {
-				inFence = true
-				fenceInfo = strings.TrimSpace(trimmedLine[3:])
-				fenceLines = fenceLines[:0]
-				continue
-			}
-			preparedLines = append(preparedLines, line)
+	// A shorter fence in a literal example must not consume the next suggestion.
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
+			preparedLines = append(preparedLines, lines[i])
 			continue
 		}
-		if strings.HasPrefix(trimmedLine, "```") {
-			if inlineCommentSuggestionFence(fenceInfo) {
-				marker := inlineCommentSuggestionMarker(len(suggestionBlocks))
-				preparedLines = append(preparedLines, marker)
-				suggestionBlocks = append(suggestionBlocks, inlineCommentSuggestionBlock{
-					marker:          marker,
-					path:            strings.TrimSpace(suggestionContext.Path),
-					originalLines:   append([]string(nil), originalLines...),
-					suggestionLines: append([]string(nil), fenceLines...),
-				})
-			} else {
-				preparedLines = append(preparedLines, prepareInlineCommentCodeFence(fenceInfo, fenceLines, suggestionContext)...)
+		info := strings.TrimLeft(line, line[:1])
+		fence := line[:len(line)-len(info)]
+		end := i + 1
+		for ; end < len(lines); end++ {
+			closing := strings.TrimSpace(lines[end])
+			if strings.HasPrefix(closing, fence) && strings.Trim(closing, fence[:1]) == "" {
+				break
 			}
-			inFence = false
-			fenceInfo = ""
-			fenceLines = fenceLines[:0]
-			continue
 		}
-		fenceLines = append(fenceLines, line)
-	}
-	if inFence {
-		preparedLines = append(preparedLines, "```"+fenceInfo)
-		preparedLines = append(preparedLines, fenceLines...)
+		if end == len(lines) {
+			preparedLines = append(preparedLines, lines[i:]...)
+			break
+		}
+		if fence[0] == '`' && inlineCommentSuggestionFence(info) {
+			marker := inlineCommentSuggestionMarker(len(suggestionBlocks))
+			preparedLines = append(preparedLines, marker)
+			suggestionBlocks = append(suggestionBlocks, inlineCommentSuggestionBlock{
+				marker:          marker,
+				path:            strings.TrimSpace(suggestionContext.Path),
+				originalLines:   append([]string(nil), originalLines...),
+				suggestionLines: lines[i+1 : end],
+			})
+		} else {
+			preparedLines = append(preparedLines, lines[i:end+1]...)
+		}
+		i = end
 	}
 
 	return inlineCommentMarkdownRenderPlan{markdown: strings.TrimSpace(strings.Join(preparedLines, "\n")), suggestionBlocks: suggestionBlocks}

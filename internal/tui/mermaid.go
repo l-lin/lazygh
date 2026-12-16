@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	"github.com/l-lin/lazygh/internal/theme"
 	mermaid "github.com/zkrebbekx/go-mermaid"
@@ -22,18 +21,13 @@ type mermaidDiagram struct {
 
 var (
 	errMermaidSize   = errors.New("Mermaid diagram exceeds rendering limits")
+	errMermaidType   = errors.New("unsupported Mermaid diagram type")
 	errMermaidSyntax = errors.New("invalid or unsupported Mermaid syntax")
 	errMermaidGlyph  = errors.New("required Mermaid font unavailable")
 	mermaidThemeLock sync.Mutex
 )
 
 func renderMermaid(source string, p theme.Palette) (mermaidDiagram, error) {
-	if len(source) > 32<<10 {
-		return mermaidDiagram{}, errMermaidSize
-	}
-	if !utf8.ValidString(source) {
-		return mermaidDiagram{}, errMermaidSyntax
-	}
 	bg := p.BackgroundHex
 	if bg == "" {
 		bg = readableMarkdownForegroundHex(p.ActiveTextHex)
@@ -45,7 +39,7 @@ func renderMermaid(source string, p theme.Palette) (mermaidDiagram, error) {
 	}
 	accent := readableForegroundHexForBackgroundWithMinimum(p.ActiveBorderHex, bg, 3, text)
 	palette := mermaid.Palette{Background: bg, NodeFill: fill, NodeStroke: accent, Text: text, Edge: accent}
-	input, err := prepareMermaid(source, palette)
+	input, err := prepareMermaid(source, palette.Text)
 	if err != nil {
 		return mermaidDiagram{}, err
 	}

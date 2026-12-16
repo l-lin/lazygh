@@ -3,8 +3,7 @@ package tui
 import (
 	"regexp"
 	"strings"
-
-	mermaid "github.com/zkrebbekx/go-mermaid"
+	"unicode/utf8"
 )
 
 // Reject syntax that the renderer can silently discard. Keep a count of directed
@@ -23,8 +22,14 @@ var (
 	mermaidParticipant = regexp.MustCompile(`^participant\s+([\w-]+)(?:\s+as\s+(.+))?$`)
 )
 
-func prepareMermaid(source string, p mermaid.Palette) (mermaidInput, error) {
+func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 	var input mermaidInput
+	if len(source) > 32<<10 {
+		return input, errMermaidSize
+	}
+	if !utf8.ValidString(source) {
+		return input, errMermaidSyntax
+	}
 	lines := strings.FieldsFunc(source, func(r rune) bool { return r == '\n' || r == ';' })
 	if len(lines) > 128 {
 		return input, errMermaidSize
@@ -40,12 +45,17 @@ func prepareMermaid(source string, p mermaid.Palette) (mermaidInput, error) {
 		}
 		statements = append(statements, line)
 	}
-	if len(statements) < 2 {
+	if len(statements) == 0 {
 		return input, errMermaidSyntax
 	}
 	sequence := statements[0] == "sequenceDiagram"
 	if !sequence && !mermaidFlowHeader.MatchString(statements[0]) {
-		return input, errMermaidSyntax
+		switch strings.Fields(statements[0])[0] {
+		case "graph", "flowchart":
+			return input, errMermaidSyntax
+		default:
+			return input, errMermaidType
+		}
 	}
 	names := map[string]string{}
 	var depth int
@@ -83,7 +93,7 @@ func prepareMermaid(source string, p mermaid.Palette) (mermaidInput, error) {
 			if _, ok := names[m[1]]; !ok {
 				return input, errMermaidSyntax
 			}
-			foreground := readableForegroundHexForBackgroundWithMinimum(m[3], m[2], 4.5, p.Text)
+			foreground := readableForegroundHexForBackgroundWithMinimum(m[3], m[2], 4.5, textColor)
 			statements[i+1] = "style " + m[1] + " fill:" + m[2] + ",color:" + foreground
 			continue
 		}

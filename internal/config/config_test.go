@@ -518,6 +518,20 @@ func TestConfig_ResolvedTheme_GivenThemePreset_WhenResolving_ThenItUsesThatPrese
 	}
 }
 
+func TestLoad_GivenMermaidSetting_WhenResolvingDisplay_ThenOnlyFalseDisablesRendering(t *testing.T) {
+	for value, expected := range map[string]bool{"": false, "true": false, "false": true, `"false"`: false} {
+		contents := "[display]\n"
+		if value != "" {
+			contents += "mermaid = " + value + "\n"
+		}
+		config, err := when_loading(given_configFile(t, contents))
+		then_noError(t, err)
+		if actual := config.ResolvedDisplay().MermaidDisabled; actual != expected {
+			t.Errorf("mermaid=%q: disabled=%v, expected %v", value, actual, expected)
+		}
+	}
+}
+
 func TestLoad_GivenNotificationsViewSetting_WhenLoading_ThenItPreservesOnlyABooleanOptIn(t *testing.T) {
 	testCases := []struct {
 		name     string
