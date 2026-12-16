@@ -15,6 +15,14 @@ func (program *Program) captureGUI(gui *gocui.Gui) *gocui.Gui {
 func (program *Program) dispatch(gui *gocui.Gui, msg Msg) error {
 	gui = program.captureGUI(gui)
 	program.executeCmds(gui, Update(program, msg))
+	// gocui runs layout after queued events. Status updates need no workflow or keybinding changes.
+	switch msg.(type) {
+	case MsgLoadingSpinnerTick:
+		program.publishLoadingSpinnerAnimating()
+		return nil
+	case MsgCommandActivity, MsgGHCommandStarted:
+		return nil
+	}
 	return program.afterStateChange(gui)
 }
 
