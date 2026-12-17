@@ -10,6 +10,7 @@ const (
 	iconPullRequestDraft   = ""
 	iconDescription        = ""
 	iconComment            = ""
+	iconActivityRule       = "━"
 	iconCommit             = ""
 	iconChanges            = ""
 	iconUser               = ""

@@ -372,7 +372,7 @@ func TestLayout_GivenCommentsTabWithALongInlineCommentLocationAndDisabledWordWra
 	}
 }
 
-func TestLayout_GivenCommentsTabWithALongInlineThreadHeaderAndEnabledWordWrap_WhenBuildingViewZeroDocument_ThenItWrapsTheHeaderAcrossVisibleLines(t *testing.T) {
+func TestLayout_GivenCommentsTabWithALongInlineThreadHeaderAndEnabledWordWrap_WhenBuildingViewZeroDocument_ThenItKeepsTheThreadHeaderOnOneRow(t *testing.T) {
 	longPath := strings.Repeat("comments/thread-wrap-segment/", 4) + "header.go"
 	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), &fakePullRequestDetailLoader{
 		details: map[string]githubcli.PullRequestDetail{
@@ -411,10 +411,10 @@ func TestLayout_GivenCommentsTabWithALongInlineThreadHeaderAndEnabledWordWrap_Wh
 	detailView, actualErr := gui.View(viewDetailName)
 	then_noError(t, actualErr)
 	document := subject.currentDetailDocument(detailView)
-	lineIndex, actualLine := given_detailDocumentLineContaining(t, document, longPath+":43")
+	lineIndex, actualLine := given_detailDocumentLineContaining(t, document, ".go:43")
 
-	if actual := reviewDiffDocumentRowCountForLine(document, lineIndex); actual < 2 {
-		t.Fatalf("expected the comments-tab inline thread header to wrap across multiple rendered rows, actual %d for %q", actual, actualLine)
+	if actual := reviewDiffDocumentRowCountForLine(document, lineIndex); actual != 1 {
+		t.Fatalf("expected one activity header row, actual %d for %q", actual, actualLine)
 	}
 }
 

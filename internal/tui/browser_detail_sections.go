@@ -196,7 +196,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 		sectionID := browserDetailSectionID(pullRequestKey, "review", index, review.ID)
 		section := browserDetailSection{id: sectionID, review: &review, activityTime: discussionTime(review.SubmittedAt)}
 		if strings.TrimSpace(review.Body) == "" {
-			section.header = strings.TrimSpace(icon + " " + title + " " + renderReactionGroups(review.ReactionGroups))
+			section.header = icon + " " + title
 		} else {
 			section.collapsed = browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 			section.header = icon + " " + renderBrowserDetailSectionHeader(title, section.collapsed, theme.InactiveTitleHex)

@@ -21,6 +21,11 @@ func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThr
 		Commits:              []gh.PullRequestCommit{{OID: "1111111", CommittedDate: opened}, {OID: "2222222", CommittedDate: "2026-01-03T00:00:00Z"}},
 	}}
 	actual := model.conversationSections()
+	for _, section := range actual {
+		if !strings.Contains(section.header, "━━━") || strings.Contains(section.body, "━") || ansi.StringWidth(section.header) != model.width {
+			t.Errorf("unexpected activity boundary: %q", section.header)
+		}
+	}
 	if count := pullRequestDetailActivityCount(model.detail); count != len(actual) {
 		t.Fatalf("activity count %d, sections %d", count, len(actual))
 	}
@@ -51,6 +56,17 @@ func TestCommentTimeline_GivenReviewsWithoutText_WhenRendering_ThenOnlySubmitted
 		if row.body != "" || row.review == nil || !strings.Contains(ansi.Strip(row.header), expected[i]) || strings.Contains(row.header, browserDetailExpandedChevron) {
 			t.Errorf("expected compact %q, actual %+v", expected[i], row)
 		}
+	}
+}
+
+func TestCommentTimeline_GivenNarrowReview_WhenRendering_ThenTheDecisionStaysIntact(t *testing.T) {
+	model := browserDetailReadModel{width: 28, detail: gh.PullRequestDetail{Reviews: []gh.PullRequestReview{{
+		Author: &gh.PullRequestCommentAuthor{Login: "alex"}, State: "CHANGES_REQUESTED", SubmittedAt: "2026-01-01T00:00:00Z",
+	}}}}
+	actual := ansi.Strip(model.renderConversationsTab())
+	expected := "Changes requested"
+	if !strings.Contains(actual, expected) || ansi.StringWidth(actual) > model.width {
+		t.Fatalf("expected %q in %q", expected, actual)
 	}
 }
 
@@ -91,13 +107,26 @@ func TestActivityHeader_GivenDiscussionTime_WhenRendering_ThenItAlignsTheAgeWith
 		width    int
 		expected string
 	}{
-		{30 * time.Second, 20, " Comment        now"},
-		{2 * time.Hour, 20, " Comment     2h ago"},
+		{30 * time.Second, 20, " Comment ━━━━━━ now"},
+		{2 * time.Hour, 20, " Comment ━━━ 2h ago"},
+		{2 * time.Hour, 17, " Comment  2h ago"},
 		{2 * time.Hour, 12, " Comment"},
 	} {
-		actual := ansi.Strip(renderActivityHeader(header, now.Add(-tc.age), now, tc.width))
+		actual := ansi.Strip(renderActivityHeader(browserDetailSection{header: header, activityTime: now.Add(-tc.age)}, now, tc.width))
 		if actual != tc.expected {
 			t.Errorf("expected %q, actual %q", tc.expected, actual)
+		}
+	}
+}
+
+func TestCommentTimeline_GivenCollapsedThreadWithLongPath_WhenRendering_ThenHeaderKeepsLocationAndStatus(t *testing.T) {
+	model := browserDetailReadModel{width: 54, markdownRenderer: &fakeMarkdownRenderer{}, detail: gh.PullRequestDetail{
+		InlineCommentThreads: []gh.PullRequestReviewThread{{Path: strings.Repeat("目录/", 15) + "main.go", Line: 42, IsResolved: true, IsOutdated: true}},
+	}}
+	actual := ansi.Strip(model.renderConversationsTab())
+	for _, expected := range []string{browserDetailCollapsedChevron, "main.go:42", "Resolved", "Outdated", "━━━"} {
+		if !strings.Contains(actual, expected) || ansi.StringWidth(actual) != model.width {
+			t.Fatalf("expected %q in one header, actual %q", expected, actual)
 		}
 	}
 }

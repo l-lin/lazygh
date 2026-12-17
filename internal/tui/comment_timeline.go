@@ -16,10 +16,7 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 	now := time.Now()
 	for i := range sections {
 		section := &sections[i]
-		if section.review != nil && width > 0 {
-			section.header = ansi.Truncate(section.header, width, "…")
-		}
-		section.header = renderActivityHeader(section.header, section.activityTime, now, width)
+		section.header = renderActivityHeader(*section, now, width)
 	}
 	// GitHub supplies commit dates, not the time a commit joined the PR.
 	if opened, ok := parsePullRequestCommitTimestamp(detail.CreatedAt); ok {
@@ -45,11 +42,52 @@ func activityCommitTime(commit githubdomain.PullRequestCommit, opened time.Time)
 	return posted, ok && posted.After(opened) && strings.TrimSpace(commit.OID) != ""
 }
 
-func renderActivityHeader(header string, posted, now time.Time, width int) string {
-	if posted.IsZero() {
-		return header
+func renderActivityHeader(section browserDetailSection, now time.Time, width int) string {
+	label := ""
+	if !section.activityTime.IsZero() {
+		label = activityAge(now.Sub(section.activityTime))
 	}
-	return alignActivityAge(header, activityAge(now.Sub(posted)), width)
+	header := section.header
+	if thread := section.inlineThread; thread != nil {
+		comment := pullRequestInlineCommentFromThread(*thread)
+		fixed := ansi.StringWidth(header) - ansi.StringWidth(comment.Path)
+		available := activityTitleWidth(width, label, fixed+min(6, ansi.StringWidth(comment.Path))) - fixed
+		if excess := ansi.StringWidth(comment.Path) - available; excess > 0 && available > 0 {
+			comment.Path = ansi.TruncateLeft(comment.Path, excess+1, "…")
+			header = detailInlineCommentLocationIcon + " " + renderInlineThreadHeaderLine(
+				pullRequestInlineCommentLocation(comment), section.collapsed, inlineThreadStatusBadges(thread.IsResolved, thread.IsOutdated))
+		}
+	} else if review := section.review; review != nil {
+		author := firstNonEmpty(pullRequestReviewAuthorLogin(review.Author), "Unknown reviewer")
+		fixed := ansi.StringWidth(header) - ansi.StringWidth(author)
+		budget := activityTitleWidth(width, label, fixed+min(4, ansi.StringWidth(author)))
+		if budget > fixed && ansi.StringWidth(header) > budget {
+			header = strings.Replace(header, " "+author+" ", " "+ansi.Truncate(author, budget-fixed, "…")+" ", 1)
+		}
+		if section.body == "" {
+			reactions := renderReactionGroups(review.ReactionGroups)
+			if reactions != "" && ansi.StringWidth(header+" "+reactions) <= budget {
+				header += " " + reactions
+			}
+		}
+	}
+	return alignActivityAge(header, label, width)
+}
+
+const minActivityRuleWidth = 3
+
+func activityTitleWidth(width int, label string, minimum int) int {
+	if label == "" {
+		return max(min(width, minimum), width-1-minActivityRuleWidth)
+	}
+	available := width - len(label) - 2
+	if available < minimum {
+		return width
+	}
+	if available < minimum+minActivityRuleWidth {
+		return available
+	}
+	return available - minActivityRuleWidth
 }
 
 func activityAge(age time.Duration) string {
@@ -68,11 +106,22 @@ func activityAge(age time.Duration) string {
 }
 
 func alignActivityAge(header, label string, width int) string {
+	header = ansi.Truncate(header, width, "…")
 	gap := width - ansi.StringWidth(header) - len(label)
-	if gap < 2 {
+	if label != "" && gap < 2 {
 		return header
 	}
-	return header + strings.Repeat(" ", gap) + styleText(label, foregroundColorEscape(theme.InactiveTitleHex))
+	if label != "" {
+		label = " " + styleText(label, foregroundColorEscape(theme.InactiveTitleHex))
+		gap--
+	}
+	if gap > minActivityRuleWidth {
+		return header + " " + styleText(strings.Repeat(iconActivityRule, gap-1), foregroundColorEscape(theme.MutedHex)) + label
+	}
+	if label == "" {
+		return header
+	}
+	return header + strings.Repeat(" ", gap) + label
 }
 
 func discussionTime(value string) time.Time {
@@ -107,9 +156,9 @@ func renderConversationCommit(summary githubdomain.PullRequest, commit githubdom
 	}
 	const minSubjectWidth = 10
 	subject := strings.Join(strings.Fields(commit.MessageHeadline), " ")
-	if available < len(stamp)+2+minSubjectWidth {
-		return row + " " + ansi.Truncate(subject, available, "…")
+	if subject != "" {
+		budget := activityTitleWidth(available, stamp, min(minSubjectWidth, ansi.StringWidth(subject)))
+		row += " " + ansi.Truncate(subject, budget, "…")
 	}
-	subject = ansi.Truncate(subject, available-len(stamp)-2, "…")
-	return alignActivityAge(row+" "+subject, stamp, width)
+	return alignActivityAge(row, stamp, width)
 }
