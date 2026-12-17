@@ -22,6 +22,10 @@ func browserConversationDetailDocumentLine(styledLine styledTextLine) detailDocu
 		prefix, body := splitStyledTextLine(styledLine, splitColumn)
 		return detailDocumentLine{prefix: prefix, body: body}
 	}
+	if len(styledLine.runes) >= 2 && (styledLine.runes[0] == '│' || styledLine.runes[0] == ' ') && styledLine.runes[1] == ' ' {
+		prefix, body := splitStyledTextLine(styledLine, 2)
+		return detailDocumentLine{prefix: prefix, body: body, preserveSingleRow: !browserConversationLineUsesDetailWordWrap(body)}
+	}
 	if browserConversationLineUsesDetailWordWrap(styledLine) {
 		return detailDocumentLine{body: cloneStyledTextLine(styledLine)}
 	}
@@ -48,17 +52,21 @@ func firstRuneOrZero(value string) rune {
 }
 
 func browserConversationDiffPreviewBodyStartColumn(line styledTextLine) int {
+	offset := 0
+	if len(line.runes) > 1 && line.runes[0] == '│' && line.runes[1] == ' ' {
+		offset = 2
+	}
 	separatorColumn := -1
-	for index, character := range line.runes {
+	for index, character := range line.runes[offset:] {
 		if character == '│' {
-			separatorColumn = index
+			separatorColumn = offset + index
 			break
 		}
 	}
 	if separatorColumn <= 0 {
 		return 0
 	}
-	if !browserConversationUsesDiffPreviewPrefix(string(line.runes[:separatorColumn])) {
+	if !browserConversationUsesDiffPreviewPrefix(string(line.runes[offset:separatorColumn])) {
 		return 0
 	}
 	return minInt(separatorColumn+2, len(line.runes))

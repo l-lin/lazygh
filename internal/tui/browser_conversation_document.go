@@ -25,14 +25,16 @@ type browserConversationLineMapEntry struct {
 
 func buildBrowserConversationDocument(sections []browserDetailSection) browserConversationDocument {
 	document := browserConversationDocument{
-		text:               renderBrowserDetailSections(sections, false),
 		sections:           append([]browserDetailSection(nil), sections...),
 		sectionHeaderLines: make([]browserConversationSectionHeaderLines, 0, len(sections)),
 		lineMap:            make([]browserConversationLineMapEntry, 0),
 	}
 
-	currentLine := 0
+	var lines []string
+	rail := renderPullRequestCommitTimelineRailPrefix()
 	for sectionIndex, section := range sections {
+		currentLine := len(document.lineMap)
+		lines = append(lines, section.header)
 		headerLineCount := renderedTextLineCount(strings.TrimSpace(section.header))
 		headerFocusLine := currentLine + minInt(section.headerFocusOffset, maxInt(headerLineCount-1, 0))
 		document.sectionHeaderLines = append(document.sectionHeaderLines, browserConversationSectionHeaderLines{
@@ -42,22 +44,29 @@ func buildBrowserConversationDocument(sections []browserDetailSection) browserCo
 		for range headerLineCount {
 			document.lineMap = append(document.lineMap, browserConversationLineMapEntry{sectionIndex: sectionIndex, bodyLine: -1, inlineThreadCommentIndex: -1})
 		}
-		currentLine += headerLineCount
-
-		if section.collapsed || strings.TrimSpace(section.body) == "" {
+		last := sectionIndex == len(sections)-1
+		body := strings.TrimSpace(section.body)
+		if section.collapsed || body == "" {
+			if !last {
+				lines = append(lines, rail)
+				document.lineMap = append(document.lineMap, browserConversationLineMapEntry{sectionIndex: -1})
+			}
 			continue
 		}
-		bodyLineCount := renderedTextLineCount(strings.TrimSpace(section.body))
-		for bodyLine := range bodyLineCount {
+		prefix := rail
+		if last {
+			prefix = " "
+		}
+		for bodyLine, line := range strings.Split(body, "\n") {
+			lines = append(lines, renderPullRequestCommitTimelineLine(prefix, line))
 			commentIndex := -1
 			if bodyLine < len(section.inlineThreadBodyCommentIndex) {
 				commentIndex = section.inlineThreadBodyCommentIndex[bodyLine]
 			}
 			document.lineMap = append(document.lineMap, browserConversationLineMapEntry{sectionIndex: sectionIndex, bodyLine: bodyLine, inBody: true, inlineThreadCommentIndex: commentIndex})
 		}
-		currentLine += bodyLineCount
 	}
-
+	document.text = strings.Join(lines, "\n")
 	return document
 }
 

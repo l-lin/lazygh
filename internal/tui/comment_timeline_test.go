@@ -11,6 +11,43 @@ import (
 	"github.com/l-lin/lazygh/internal/theme"
 )
 
+func TestActivityTimeline_GivenLongDiff_WhenWrapped_ThenBothLinesContinue(t *testing.T) {
+	// GIVEN
+	document := newBrowserConversationDetailDocument("│ 1 : 2 │ abcdefghijklmnop", 14, true)
+	// WHEN
+	if document.rowCount() < 2 {
+		t.Fatal("expected a wrapped diff")
+	}
+	actual := string(detailRowPrefixLine(document, document.rows[1]).runes)
+	// THEN
+	expected := "│       │ "
+	if actual != expected {
+		t.Fatalf("got %q, want %q", actual, expected)
+	}
+}
+
+func TestActivityTimeline_GivenMixedEntries_WhenRendered_ThenOnlyAdjacentHeadersNeedConnectors(t *testing.T) {
+	// GIVEN
+	sections := []browserDetailSection{
+		{header: "Comment", body: "first\n\nsecond"},
+		{header: "Review", collapsed: true, body: "hidden"},
+		{header: "Commit"},
+		{header: "Thread", body: "reply"},
+	}
+	// WHEN
+	document := buildBrowserConversationDocument(sections)
+	actual := ansi.Strip(document.text)
+	// THEN
+	expected := "Comment\n│ first\n│\n│ second\nReview\n│\nCommit\n│\nThread\n  reply"
+	if actual != expected {
+		t.Fatalf("got %q, want %q", actual, expected)
+	}
+	cursor, ok := document.sectionAtCursor(9)
+	if !ok || cursor.headerLine != 8 || !cursor.inBody || cursor.bodyLine != 0 {
+		t.Fatalf("wrong reply cursor: %+v", cursor)
+	}
+}
+
 func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThreadPosition(t *testing.T) {
 	const opened = "2026-01-01T00:00:00Z"
 	model := browserDetailReadModel{width: 80, markdownRenderer: &fakeMarkdownRenderer{}, detail: gh.PullRequestDetail{

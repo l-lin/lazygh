@@ -843,7 +843,7 @@ func TestBrowserMode_GivenALongPullRequestCommentCodeBlockLineWithErrorTokens_Wh
 		},
 	}
 	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), loader)
-	gui := given_headlessGuiWithSize(t, 80, 40)
+	gui := given_headlessGuiWithSize(t, 84, 40)
 	defer gui.Close()
 	subject.configureGUI(gui)
 
@@ -1129,8 +1129,8 @@ func TestBrowserMode_GivenInlineThreadConversations_WhenRendering_ThenItCollapse
 	then_noError(t, actualErr)
 	resolvedHeaderLineIndex := given_viewLineIndexContaining(t, detailView, " internal/tui/render.go:43")
 	activeHeaderLineIndex := given_viewLineIndexContaining(t, detailView, " internal/tui/model.go:60")
-	if activeHeaderLineIndex != resolvedHeaderLineIndex+1 {
-		t.Fatalf("expected the collapsed thread header to sit immediately before the next thread header without an outer border block, actual %q", detailView.Buffer())
+	if activeHeaderLineIndex != resolvedHeaderLineIndex+2 || strings.TrimSpace(detailView.BufferLines()[resolvedHeaderLineIndex+1]) != "│" {
+		t.Fatalf("expected one timeline connector between thread headers, actual %q", detailView.Buffer())
 	}
 	if strings.Contains(detailView.Buffer(), "Rendered resolved thread body") {
 		t.Fatalf("expected resolved threads to stay folded by default, actual %q", detailView.Buffer())
@@ -1260,7 +1260,7 @@ func TestLayout_GivenInlineCommentTSXDiff_WhenRendering_ThenTheCommentsTabUsesTS
 	subject.asyncRunner = inlineAsyncRunner{}
 	subject.uiUpdater = immediateUIUpdater{}
 	subject.markdownRenderer = &fakeMarkdownRenderer{outputs: map[string]string{"Body 118": "Rendered body 118", "Inline diff body": "Rendered inline diff body"}}
-	gui := given_headlessGuiWithSize(t, 120, 50)
+	gui := given_headlessGuiWithSize(t, 124, 50)
 	defer gui.Close()
 	subject.configureGUI(gui)
 

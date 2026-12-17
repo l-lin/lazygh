@@ -12,7 +12,7 @@ import (
 )
 
 func buildPullRequestConversationSections(summary githubdomain.PullRequest, detail githubdomain.PullRequestDetail, width int, markdownRenderer MarkdownRenderer, wordWrapEnabled bool, connectedUserLogin string, collapsedSectionStates map[string]bool) []browserDetailSection {
-	sections := buildPullRequestDiscussionSections(summary, detail, width, markdownRenderer, wordWrapEnabled, connectedUserLogin, collapsedSectionStates)
+	sections := buildPullRequestDiscussionSections(summary, detail, max(1, width-2), markdownRenderer, wordWrapEnabled, connectedUserLogin, collapsedSectionStates)
 	now := time.Now()
 	for i := range sections {
 		section := &sections[i]
