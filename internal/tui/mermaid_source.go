@@ -19,7 +19,7 @@ type mermaidInput struct {
 
 var (
 	mermaidFlowHeader  = regexp.MustCompile(`^(graph|flowchart)\s+(TD|TB|LR|RL|BT)$`)
-	mermaidNode        = regexp.MustCompile(`^([\w-]+)(?:\[([^\[\]]+)\]|\{([^{}]+)\}|\(([^()]+)\))?$`)
+	mermaidNode        = regexp.MustCompile(`^([\w-]+)(?:\[([^\[\]]+)\]|\{([^{}]+)\}|\(([^()]+)\))?(\s+--\s+([^|\s][^|]*))?$`)
 	mermaidStyle       = regexp.MustCompile(`^style\s+([\w-]+)\s+fill:(#[a-fA-F0-9]{6})(?:,\s*color:(#[a-fA-F0-9]{6}))?$`)
 	mermaidMessage     = regexp.MustCompile(`^([\w-]+?)\s*--?>>\s*([\w-]+)\s*:\s*(.+)$`)
 	mermaidParticipant = regexp.MustCompile(`^participant\s+([\w-]+)(?:\s+as\s+(.+))?$`)
@@ -165,7 +165,16 @@ func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 			if m == nil {
 				return input, errMermaidSyntax
 			}
-			id, label := m[1], strings.Trim(strings.Join(m[2:], ""), `"`)
+			// Convert A -- label --> B to A -->|label| B for the renderer.
+			if m[5] != "" {
+				if j+1 == len(nodes) || strings.HasPrefix(strings.TrimSpace(nodes[j+1]), "|") {
+					return input, errMermaidSyntax
+				}
+				node = strings.TrimSuffix(node, m[5])
+				nodes[j] = strings.TrimSuffix(strings.TrimSpace(nodes[j]), m[5]) + " "
+				nodes[j+1] = "|" + m[6] + "| " + strings.TrimSpace(nodes[j+1])
+			}
+			id, label := m[1], strings.Trim(strings.Join(m[2:5], ""), `"`)
 			if label != "" {
 				wrapped := wrapMermaidLabel(label)
 				prefix := strings.TrimSuffix(strings.TrimSpace(nodes[j]), node)

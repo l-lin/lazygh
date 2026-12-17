@@ -21,6 +21,24 @@ G --> C
 style F fill:#2ea043,color:#ffffff
 style D fill:#da3633,color:#ffffff`
 
+func TestMermaid_GivenInlineEdgeLabels_WhenRendered_ThenPreservesBranchAndNodeLabels(t *testing.T) {
+	const source = `flowchart LR
+    B{Baseline bucket has data?}
+    B -- yes --> Y["current − 2 × baseline<br/>(× 1)"]
+    B -- no --> N["0<br/>(× 0/0 = 0)"]
+    Y --> S["sum(last_1d) > 50k"]
+    N --> S`
+	actual, err := renderMermaid(source, theme.DefaultPalette())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"Baseline bucket has data?", "yes", "no", "current − 2 × baseline", "(× 1)", "0", "(× 0/0 = 0)", "sum(last_1d) > 50k"} {
+		if !strings.Contains(actual.labels, expected) {
+			t.Errorf("missing %q in %q", expected, actual.labels)
+		}
+	}
+}
+
 const mermaidSequence = `sequenceDiagram
 participant Client
 participant API
