@@ -265,6 +265,10 @@ func (program *Program) dispatchingKeybindingHandler(viewName string, _ any, ent
 }
 
 func (program *Program) resolvedKeybindingActions() []resolvedKeybindingAction {
+	if actions := program.refreshReadCache.keybindingActions; actions != nil {
+		return actions
+	}
+
 	defaults := program.keybindingActions()
 	resolved := make([]resolvedKeybindingAction, 0, len(defaults))
 	for _, action := range defaults {
@@ -283,6 +287,12 @@ func (program *Program) resolvedKeybindingActions() []resolvedKeybindingAction {
 		resolved[index].overridden = false
 	}
 
+	if program.refreshReadCache.enabled {
+		program.updateRefreshReadCache(func(state refreshReadCacheState) refreshReadCacheState {
+			state.keybindingActions = resolved
+			return state
+		})
+	}
 	return resolved
 }
 

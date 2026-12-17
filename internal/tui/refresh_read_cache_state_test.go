@@ -1,6 +1,34 @@
 package tui
 
-import "testing"
+import (
+	"testing"
+
+	appconfig "github.com/l-lin/lazygh/internal/config"
+)
+
+func TestResolvedKeybindingActions_GivenCachedLabels_WhenResolvingAgain_ThenReusesActionsOnlyForThisRefresh(t *testing.T) {
+	subject, gui := given_reviewDescriptionBenchmarkProgram(t)
+	defer gui.Close()
+
+	subject.withRefreshReadCache(func() {
+		subject.keybindingLabelResolver()
+		actual := testing.AllocsPerRun(5, func() {
+			subject.resolvedKeybindingActions()
+		})
+		if actual != 0 {
+			t.Errorf("expected no allocations after label resolution, actual %v", actual)
+		}
+	})
+
+	subject.setRuntimeKeymapOverrides(appconfig.KeymapOverrides{"global": {"quit": {"Q"}}})
+	subject.withRefreshReadCache(func() {
+		expected := "Q"
+		actual := subject.resolvedKeyLabelsText(keybindingActionID{scope: keymapScopeGlobal, action: "quit"})
+		if actual != expected {
+			t.Errorf("expected updated quit key %q, actual %q", expected, actual)
+		}
+	})
+}
 
 func TestRefreshReadCacheState_GivenPopupMemoization_WhenCachingActionsAndVisibleLines_ThenItReturnsUpdatedCopiesWithoutMutatingTheOriginal(t *testing.T) {
 	subject := refreshReadCacheState{enabled: true}
