@@ -118,27 +118,33 @@ func copyKeymapOverrides(overrides appconfig.KeymapOverrides) appconfig.KeymapOv
 	return copiedScopes
 }
 
+type keybindingRegistration struct {
+	gui                        *gocui.Gui
+	catalog                    *keybindingCatalog
+	detailVisual, detailRepeat bool
+	buildVisual, buildRepeat   bool
+	pendingTarget              bool
+}
+
+func (program *Program) keybindingRegistration(gui *gocui.Gui) keybindingRegistration {
+	detail := &program.detailState.viewState
+	registration := keybindingRegistration{
+		gui:           gui,
+		catalog:       program.currentKeybindingCatalog(),
+		detailVisual:  detail.mode.isVisual(),
+		detailRepeat:  detail.hasLastCharacterMotion,
+		pendingTarget: detail.hasPendingCharacterMotion(),
+	}
+	if popup := program.pullRequestBuildRunPopup; popup != nil {
+		registration.buildVisual = popup.viewState.mode.isVisual()
+		registration.buildRepeat = popup.viewState.hasLastCharacterMotion
+		registration.pendingTarget = registration.pendingTarget || popup.viewState.hasPendingCharacterMotion()
+	}
+	return registration
+}
+
 func (program *Program) setKeybindings(gui *gocui.Gui) error {
-	if gui == nil {
-		return nil
-	}
-
-	specs := program.registeredKeybindingSpecs()
-	fingerprint := fingerprintKeybindingSpecs(specs)
-	if fingerprint == program.registeredKeybindingFingerprint() {
-		return nil
-	}
-
-	gui.DeleteAllKeybindings()
-	for _, binding := range specs {
-		if err := gui.SetKeybinding(binding.viewName, binding.key, binding.mod, binding.handler); err != nil {
-			return err
-		}
-	}
-	program.updateKeybindingRuntime(func(state keybindingRuntimeState) keybindingRuntimeState {
-		return state.withRegisteredFingerprint(fingerprint)
-	})
-	return nil
+	return program.reloadRegisteredKeybindings(gui)
 }
 
 func (program *Program) reloadRegisteredKeybindings(gui *gocui.Gui) error {
@@ -146,12 +152,27 @@ func (program *Program) reloadRegisteredKeybindings(gui *gocui.Gui) error {
 		return nil
 	}
 
-	specs := program.registeredKeybindingSpecs()
-	fingerprint := fingerprintKeybindingSpecs(specs)
-	if fingerprint == program.registeredKeybindingFingerprint() {
+	next := program.keybindingRegistration(gui)
+	previous := program.keybindingRuntime.registration
+	// A pending motion also binds Unicode characters from the current line.
+	if next == previous && !next.pendingTarget {
 		return nil
 	}
 
+	specs := program.registeredKeybindingSpecs()
+	var fingerprint string
+	if next.pendingTarget {
+		fingerprint = fingerprintKeybindingSpecs(specs)
+		if next == previous && fingerprint == program.registeredKeybindingFingerprint() {
+			return nil
+		}
+	}
+
+	// A failed SetKeybinding leaves only part of the new keymap in the GUI.
+	program.updateKeybindingRuntime(func(state keybindingRuntimeState) keybindingRuntimeState {
+		state.registration = keybindingRegistration{}
+		return state.withRegisteredFingerprint("")
+	})
 	gui.DeleteAllKeybindings()
 	for _, binding := range specs {
 		if err := gui.SetKeybinding(binding.viewName, binding.key, binding.mod, binding.handler); err != nil {
@@ -159,6 +180,7 @@ func (program *Program) reloadRegisteredKeybindings(gui *gocui.Gui) error {
 		}
 	}
 	program.updateKeybindingRuntime(func(state keybindingRuntimeState) keybindingRuntimeState {
+		state.registration = next
 		return state.withRegisteredFingerprint(fingerprint)
 	})
 	return nil

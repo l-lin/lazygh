@@ -117,7 +117,7 @@ The render layer is mostly read-only now. Expensive document building and cache 
 
 `refreshViews()` uses a short-lived read cache for presenters, popup actions, the keybinding catalog, and review-session read models.
 
-`keybindingRuntimeState` keeps one catalog of resolved actions, labels, and base binding specifications per program. The program rebuilds it when `keybindingContext` changes or the user applies keymap overrides. `registeredKeybindingSpecs()` adds temporary motion and visual-mode bindings separately.
+`keybindingRuntimeState` keeps one catalog of resolved actions, labels, and base binding specifications per program. The program rebuilds it when `keybindingContext` changes or the user applies keymap overrides. `registeredKeybindingSpecs()` adds temporary motion and visual-mode bindings separately. Shell sync reuses the last successful registration for the same GUI, catalog, and temporary bindings. Pending character motions still require a fingerprint because the current line supplies Unicode targets.
 Actions-popup filtered matches are derived from current popup state during update or read-side projections instead of being repaired in the post-update shell hook.
 
 The main read-only projection seams are:
