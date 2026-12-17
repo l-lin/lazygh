@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -116,29 +117,67 @@ func renderTextWithStyleRanges(text string, basePrefix string, ranges []styledRu
 		return text
 	}
 
-	runes := []rune(text)
-	stylePrefixes := make([]string, len(runes))
-	if basePrefix != "" {
-		for index := range stylePrefixes {
-			stylePrefixes[index] = basePrefix
-		}
-	}
-
-	for _, styleRange := range ranges {
-		if strings.TrimSpace(styleRange.prefix) == "" {
+	type boundary struct{ offset, index int }
+	boundaries := make([]boundary, 0, 2*len(ranges))
+	for index, style := range ranges {
+		start := max(0, style.start)
+		if start >= style.end || strings.TrimSpace(style.prefix) == "" {
 			continue
 		}
-		start := maxInt(0, styleRange.start)
-		end := minInt(len(runes), styleRange.end)
-		if start >= end {
-			continue
-		}
-		for index := start; index < end; index++ {
-			stylePrefixes[index] += styleRange.prefix
-		}
+		boundaries = append(boundaries, boundary{start, index}, boundary{style.end, index})
+	}
+	slices.SortFunc(boundaries, func(a, b boundary) int { return a.offset - b.offset })
+
+	if !utf8.ValidString(text) {
+		text = string([]rune(text))
+	}
+	if len(boundaries) == 0 {
+		return applyPrefix(text, basePrefix)
 	}
 
-	return renderStyledTextLine(styledTextLine{runes: runes, stylePrefixes: stylePrefixes})
+	var output strings.Builder
+	output.Grow(len(text) + len(basePrefix) + len(ansiReset))
+	var active []int
+	current := ""
+	start, offset := 0, -1
+	for i := range text {
+		offset++
+		if offset != 0 && (len(boundaries) == 0 || boundaries[0].offset != offset) {
+			continue
+		}
+		// Input order determines which background wins when styles overlap.
+		for len(boundaries) > 0 && boundaries[0].offset == offset {
+			index := boundaries[0].index
+			boundaries = boundaries[1:]
+			pos, found := slices.BinarySearch(active, index)
+			if found {
+				active = slices.Delete(active, pos, pos+1)
+			} else {
+				active = slices.Insert(active, pos, index)
+			}
+		}
+		prefix := basePrefix
+		for _, index := range active {
+			prefix += ranges[index].prefix
+		}
+		if prefix != current {
+			output.WriteString(text[start:i])
+			start = i
+			if current != "" {
+				output.WriteString(ansiReset)
+			}
+			output.WriteString(prefix)
+			current = prefix
+		}
+		if len(boundaries) == 0 {
+			break
+		}
+	}
+	output.WriteString(text[start:])
+	if current != "" {
+		output.WriteString(ansiReset)
+	}
+	return output.String()
 }
 
 func treeSitterSyntaxRanges(path string, text string) []styledRuneRange {
