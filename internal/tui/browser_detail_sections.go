@@ -170,7 +170,7 @@ func browserDescriptionOverviewStartLine(summary any, detail any) int {
 
 func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail githubdomain.PullRequestDetail, width int, markdownRenderer MarkdownRenderer, wordWrapEnabled bool, connectedUserLogin string, collapsedSectionStates map[string]bool) []browserDetailSection {
 	pullRequestKey := pullRequestDetailKey(summary.Repository, summary.Number)
-	visibleReviews := visiblePullRequestReviewBodies(detail.Reviews)
+	visibleReviews := visibleActivityReviews(detail.Reviews)
 	sections := make([]browserDetailSection, 0, len(detail.Comments)+len(visibleReviews)+maxInt(len(detail.InlineCommentThreads), len(detail.InlineComments)))
 	commentBodyWidth := commentBoxInnerWidth(width)
 	markdownRenderer = withMarkdownImageWidth(markdownRenderer, commentBodyWidth)
@@ -183,7 +183,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 		sections = append(sections, browserDetailSection{
 			id:           sectionID,
-			header:       renderBrowserDetailSectionHeader(renderPullRequestCommentConversationTitle(comment), collapsed, theme.InactiveTitleHex),
+			header:       iconPullRequestComment + " " + renderBrowserDetailSectionHeader("Comment", collapsed, theme.InactiveTitleHex),
 			body:         renderPullRequestCommentSectionForViewer(comment, body, width, connectedUserLogin),
 			collapsed:    collapsed,
 			comment:      &comment,
@@ -192,17 +192,18 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 	}
 	for index, rawReview := range visibleReviews {
 		review := rawReview
-		body := renderPullRequestMarkdown(review.Body, "", markdownRenderer, renderWidth, "No review body.")
+		icon, title := reviewActivityTitle(review)
 		sectionID := browserDetailSectionID(pullRequestKey, "review", index, review.ID)
-		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
-		sections = append(sections, browserDetailSection{
-			id:           sectionID,
-			header:       renderBrowserDetailSectionHeader(renderPullRequestReviewConversationTitle(review), collapsed, theme.InactiveTitleHex),
-			body:         renderPullRequestReviewSectionForViewer(review, body, width, connectedUserLogin),
-			collapsed:    collapsed,
-			review:       &review,
-			activityTime: discussionTime(review.SubmittedAt),
-		})
+		section := browserDetailSection{id: sectionID, review: &review, activityTime: discussionTime(review.SubmittedAt)}
+		if strings.TrimSpace(review.Body) == "" {
+			section.header = strings.TrimSpace(icon + " " + title + " " + renderReactionGroups(review.ReactionGroups))
+		} else {
+			section.collapsed = browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
+			section.header = icon + " " + renderBrowserDetailSectionHeader(title, section.collapsed, theme.InactiveTitleHex)
+			body := renderPullRequestMarkdown(review.Body, "", markdownRenderer, renderWidth, "No review body.")
+			section.body = renderPullRequestReviewSectionForViewer(review, body, width, connectedUserLogin)
+		}
+		sections = append(sections, section)
 	}
 
 	if len(detail.InlineCommentThreads) > 0 {
@@ -212,7 +213,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 			collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, thread.IsResolved)
 			sections = append(sections, browserDetailSection{
 				id:                           sectionID,
-				header:                       renderPullRequestInlineCommentThreadHeader(thread, collapsed, width),
+				header:                       detailInlineCommentLocationIcon + " " + renderPullRequestInlineCommentThreadHeader(thread, collapsed, width),
 				headerFocusOffset:            1,
 				body:                         renderPullRequestInlineCommentThreadBodyForViewerWithWordWrap(thread, markdownRenderer, width, wordWrapEnabled, connectedUserLogin),
 				collapsed:                    collapsed,
@@ -231,7 +232,7 @@ func buildPullRequestDiscussionSections(summary githubdomain.PullRequest, detail
 		collapsed := browserDetailSectionCollapsed(collapsedSectionStates, sectionID, false)
 		sections = append(sections, browserDetailSection{
 			id:            sectionID,
-			header:        renderBrowserDetailSectionHeader(renderPullRequestInlineCommentConversationTitle(comment), collapsed, theme.InactiveTitleHex),
+			header:        detailInlineCommentLocationIcon + " " + renderBrowserDetailSectionHeader(renderPullRequestInlineCommentConversationTitle(comment), collapsed, theme.InactiveTitleHex),
 			body:          renderPullRequestInlineCommentSectionForViewer(comment, body, width, connectedUserLogin),
 			collapsed:     collapsed,
 			inlineComment: &comment,
@@ -252,10 +253,6 @@ func browserConversationInlineThreadCommentAtCursor(sectionAtCursor browserDetai
 		return githubdomain.PullRequestComment{}, false
 	}
 	return thread.Comments[commentIndex], true
-}
-
-func renderPullRequestCommentConversationTitle(_ githubdomain.PullRequestComment) string {
-	return "Comment"
 }
 
 func renderPullRequestInlineCommentConversationTitle(comment githubdomain.PullRequestInlineComment) string {

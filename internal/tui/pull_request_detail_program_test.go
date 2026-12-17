@@ -144,7 +144,7 @@ func TestLayout_GivenSelectedPullRequestSummary_WhenRendering_ThenItLoadsRichDet
 	if strings.Contains(detailView.Buffer(), "Rendered comment 101") {
 		t.Fatalf("expected overview tab to hide comments, actual %q", detailView.Buffer())
 	}
-	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (2)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 0)
+	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (3)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 0)
 	if !reflect.DeepEqual(loader.detailCalls, []string{"acme/widgets#101"}) {
 		t.Fatalf("expected detail calls %v, actual %v", []string{"acme/widgets#101"}, loader.detailCalls)
 	}
@@ -158,12 +158,12 @@ func TestLayout_GivenSelectedPullRequestSummary_WhenRendering_ThenItLoadsRichDet
 			t.Fatalf("expected the conversations tab to hide overview metadata %q, actual %q", hidden, detailView.Buffer())
 		}
 	}
-	for _, expected := range []string{" Comment", "Rendered comment 101", " Comment on line R43", detailInlineCommentLocationIcon + " internal/tui/render.go:43  +1  -1", "Rendered inline 101"} {
+	for _, expected := range []string{iconReviewApprove + " reviewer-approved approved", iconPullRequestComment + "  Comment", "Rendered comment 101", detailInlineCommentLocationIcon + "  Comment on line R43", detailInlineCommentLocationIcon + " internal/tui/render.go:43  +1  -1", "Rendered inline 101"} {
 		if !strings.Contains(detailView.Buffer(), expected) {
 			t.Fatalf("expected the conversations tab to contain %q, actual %q", expected, detailView.Buffer())
 		}
 	}
-	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (2)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 1)
+	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (3)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 1)
 
 	actualErr = subject.layout(gui)
 	then_noError(t, actualErr)

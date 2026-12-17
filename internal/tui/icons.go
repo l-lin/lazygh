@@ -26,6 +26,7 @@ const (
 	iconOpenBrowser        = ""
 	iconLink               = ""
 	iconRefresh            = ""
+	iconReviewDismissed    = ""
 	iconReviewApprove      = "󰆀"
 	iconReviewComment      = "󰆂"
 	iconRequestChanges     = "󰅾"

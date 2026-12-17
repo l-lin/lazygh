@@ -472,7 +472,7 @@ func pullRequestDetailActivityCount(detail any) int {
 	if !ok {
 		return 0
 	}
-	count := len(detailValue.Comments) + len(visiblePullRequestReviewBodies(detailValue.Reviews))
+	count := len(detailValue.Comments) + len(visibleActivityReviews(detailValue.Reviews))
 	if opened, ok := parsePullRequestCommitTimestamp(detailValue.CreatedAt); ok {
 		for _, commit := range detailValue.Commits {
 			if _, visible := activityCommitTime(commit, opened); visible {

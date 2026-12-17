@@ -151,7 +151,7 @@ func TestPullRequestDetailActivityCount_GivenInlineCommentThreadsAndRestInlineCo
 	}
 }
 
-func TestPullRequestDetailActivityCount_GivenSubmittedReviewBodiesAndInlineCommentThreads_WhenCounting_ThenItIncludesNonEmptyReviewBodiesWithoutCountingEmptyReviews(t *testing.T) {
+func TestPullRequestDetailActivityCount_GivenSubmittedReviewBodiesAndInlineCommentThreads_WhenCounting_ThenItIncludesApprovalsWithoutText(t *testing.T) {
 	detail := githubcli.PullRequestDetail{
 		Number: 42,
 		Comments: []githubcli.PullRequestComment{{
@@ -172,7 +172,7 @@ func TestPullRequestDetailActivityCount_GivenSubmittedReviewBodiesAndInlineComme
 
 	actual := pullRequestDetailActivityCount(detail)
 
-	expected := 3
+	expected := 4
 	if actual != expected {
 		t.Fatalf("expected activity count %d, actual %d", expected, actual)
 	}

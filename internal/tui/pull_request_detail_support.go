@@ -245,7 +245,7 @@ func renderPullRequestApprovalsLine(reviews []githubdomain.PullRequestReview) st
 	return strings.Join(approvals, "  ")
 }
 
-func visiblePullRequestReviewBodies(reviews any) []githubdomain.PullRequestReview {
+func visibleActivityReviews(reviews any) []githubdomain.PullRequestReview {
 	reviewValues := toDomainPullRequestReviews(reviews)
 	if len(reviewValues) == 0 {
 		return nil
@@ -253,7 +253,7 @@ func visiblePullRequestReviewBodies(reviews any) []githubdomain.PullRequestRevie
 
 	visibleReviews := make([]githubdomain.PullRequestReview, 0, len(reviewValues))
 	for _, review := range reviewValues {
-		if !pullRequestReviewHasVisibleBody(review) {
+		if !visibleActivityReview(review) {
 			continue
 		}
 		visibleReviews = append(visibleReviews, review)
@@ -261,22 +261,33 @@ func visiblePullRequestReviewBodies(reviews any) []githubdomain.PullRequestRevie
 	return visibleReviews
 }
 
-func pullRequestReviewHasVisibleBody(review githubdomain.PullRequestReview) bool {
-	return strings.TrimSpace(review.Body) != "" && strings.TrimSpace(review.SubmittedAt) != ""
+func visibleActivityReview(review githubdomain.PullRequestReview) bool {
+	if strings.TrimSpace(review.SubmittedAt) == "" {
+		return false
+	}
+	switch strings.ToUpper(strings.TrimSpace(review.State)) {
+	case "PENDING":
+		return false
+	case "APPROVED", "CHANGES_REQUESTED", "DISMISSED":
+		return true
+	default:
+		return strings.TrimSpace(review.Body) != ""
+	}
 }
 
-func renderPullRequestReviewConversationTitle(review githubdomain.PullRequestReview) string {
+func reviewActivityTitle(review githubdomain.PullRequestReview) (icon, title string) {
+	author := firstNonEmpty(pullRequestReviewAuthorLogin(review.Author), "Unknown reviewer")
 	switch strings.ToUpper(strings.TrimSpace(review.State)) {
 	case "APPROVED":
-		return "Approved review"
+		return styleText(iconReviewApprove, foregroundColorEscape(theme.SuccessHex)), author + " approved"
 	case "CHANGES_REQUESTED":
-		return "Changes requested review"
-	case "COMMENTED":
-		return "Commented review"
+		return styleText(iconRequestChanges, foregroundColorEscape(theme.FailureHex)), author + " requested changes"
 	case "DISMISSED":
-		return "Dismissed review"
+		return styleText(iconReviewDismissed, foregroundColorEscape(theme.MutedHex)), author + "'s review (dismissed)"
+	case "COMMENTED":
+		return iconReviewComment, author + " commented"
 	default:
-		return "Review"
+		return iconReview, author + " reviewed"
 	}
 }
 

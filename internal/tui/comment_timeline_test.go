@@ -23,8 +23,33 @@ func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThr
 	if count := pullRequestDetailActivityCount(model.detail); count != len(actual) {
 		t.Fatalf("activity count %d, sections %d", count, len(actual))
 	}
-	if len(actual) != 4 || actual[0].inlineThread == nil || actual[1].review == nil || !strings.Contains(actual[2].header, "2222222") || actual[3].comment == nil {
+	if len(actual) != 4 || actual[0].inlineThread == nil || !strings.HasPrefix(ansi.Strip(actual[0].header), detailInlineCommentLocationIcon+" ") || actual[1].review == nil || !strings.Contains(actual[2].header, "2222222") || actual[3].comment == nil {
 		t.Fatalf("unexpected timeline: %s", model.renderConversationsTab())
+	}
+}
+
+func TestCommentTimeline_GivenReviewsWithoutText_WhenRendering_ThenOnlySubmittedDecisionsGetCompactRows(t *testing.T) {
+	author := &gh.PullRequestCommentAuthor{Login: "alex"}
+	groups := []gh.ReactionGroup{{Content: gh.ReactionContentHeart, TotalCount: 2}}
+	model := browserDetailReadModel{width: 80, markdownRenderer: &fakeMarkdownRenderer{}, detail: gh.PullRequestDetail{Reviews: []gh.PullRequestReview{
+		{Author: author, State: "CHANGES_REQUESTED", SubmittedAt: "2026-01-01T00:00:00Z"},
+		{Author: author, State: "DISMISSED", SubmittedAt: "2026-01-02T00:00:00Z"},
+		{Author: author, State: "APPROVED", SubmittedAt: "2026-01-03T00:00:00Z", ReactionGroups: groups},
+		{State: "COMMENTED", SubmittedAt: "2026-01-04T00:00:00Z", Body: " "},
+		{State: "PENDING", Body: "draft"},
+	}}}
+	actual := model.conversationSections()
+	expected := []string{iconReviewApprove + " alex approved", iconReviewDismissed + " alex's review (dismissed)", iconRequestChanges + " alex requested changes"}
+	if len(actual) != len(expected) || pullRequestDetailActivityCount(model.detail) != len(expected) {
+		t.Fatalf("unexpected reviews: %+v", actual)
+	}
+	if !strings.Contains(ansi.Strip(actual[0].header), "❤️ 2") {
+		t.Errorf("missing approval reactions: %q", actual[0].header)
+	}
+	for i, row := range actual {
+		if row.body != "" || row.review == nil || !strings.Contains(ansi.Strip(row.header), expected[i]) || strings.Contains(row.header, browserDetailExpandedChevron) {
+			t.Errorf("expected compact %q, actual %+v", expected[i], row)
+		}
 	}
 }
 

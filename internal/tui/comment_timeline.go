@@ -16,6 +16,9 @@ func buildPullRequestConversationSections(summary githubdomain.PullRequest, deta
 	now := time.Now()
 	for i := range sections {
 		section := &sections[i]
+		if section.review != nil && width > 0 {
+			section.header = ansi.Truncate(section.header, width, "…")
+		}
 		section.header = renderActivityHeader(section.header, section.activityTime, now, width)
 	}
 	// GitHub supplies commit dates, not the time a commit joined the PR.

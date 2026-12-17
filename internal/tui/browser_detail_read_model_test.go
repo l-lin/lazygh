@@ -112,7 +112,7 @@ func TestBrowserDetailReadModel_GivenSubmittedReviewBody_WhenRenderingConversati
 
 	actual := subject.renderConversationsTab()
 
-	for _, expected := range []string{" Commented review", "Rendered review body", "2026-06-15 06:54 UTC"} {
+	for _, expected := range []string{iconReviewComment, " reviewer-one commented", "Rendered review body", "2026-06-15 06:54 UTC"} {
 		if !strings.Contains(actual, expected) {
 			t.Fatalf("expected the comments tab to contain %q, actual %q", expected, actual)
 		}
