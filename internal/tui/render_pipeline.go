@@ -238,7 +238,10 @@ func overlayFrameForView(input screenLayoutInput, viewName string, maxX int, max
 		}
 		return screenViewFrame{ViewName: viewName, Frame: input.actionsPopup.listFrame(maxX, input.contentMaxY), Visible: true, OnTop: true}
 	case viewActionsPopupSearchName:
-		return screenViewFrame{ViewName: viewName, Frame: input.actionsPopup.searchFrame(maxX, input.contentMaxY), Visible: input.actionsPopupSearchVisible, OnTop: true}
+		if !input.actionsPopupSearchVisible {
+			return screenViewFrame{ViewName: viewName}
+		}
+		return screenViewFrame{ViewName: viewName, Frame: input.actionsPopup.searchFrame(maxX, input.contentMaxY), Visible: true, OnTop: true}
 	default:
 		return screenViewFrame{ViewName: viewName}
 	}

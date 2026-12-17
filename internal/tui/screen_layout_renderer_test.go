@@ -8,6 +8,27 @@ import (
 	appconfig "github.com/l-lin/lazygh/internal/config"
 )
 
+func TestScreenLayout_GivenClosedPopups_WhenPlanningFrames_ThenSkipsPopupContentAndSearchGeometry(t *testing.T) {
+	subject := NewProgramWithModel(given_panelViewContractBrowserModel())
+
+	subject.withRefreshReadCache(func() {
+		input := subject.screenLayoutInput(30)
+		actual := buildScreenLayout(input, 100, 30)
+
+		if subject.refreshReadCache.actionsPopupActionsKnown || subject.refreshReadCache.actionsPopupPresenterSet {
+			t.Error("expected no actions or presenter for the closed actions popup")
+		}
+		if input.help.keyResolver.actions != nil {
+			t.Error("expected no key labels for the closed help popup")
+		}
+		search, ok := actual.OverlayFrame(viewActionsPopupSearchName)
+		expected := screenViewFrame{ViewName: viewActionsPopupSearchName}
+		if !ok || search != expected {
+			t.Errorf("expected hidden search frame %+v, actual %+v", expected, search)
+		}
+	})
+}
+
 func TestScreenLayout_GivenBrowserMode_WhenPlanningFrames_ThenItKeepsViewsZeroThroughThreeAndTheBottomStatusLine(t *testing.T) {
 	subject := NewProgramWithModel(given_panelViewContractBrowserModel())
 	subject.ApplyDisplayConfig(appconfig.DisplayConfig{NotificationsView: true})

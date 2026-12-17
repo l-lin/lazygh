@@ -46,26 +46,28 @@ func (program *Program) screenLayoutInput(maxY int) screenLayoutInput {
 		fullscreenPane = program.model.FullscreenPane()
 	}
 
-	actionsPopupVisible := program.model != nil && program.model.ActionsPopupVisible()
-	actionsPopupSearchVisible := program.model != nil && program.model.ActionsPopupSearchActive()
-
-	return screenLayoutInput{
-		screenState:               program.screenState(),
-		contentMaxY:               program.layoutContentHeight(maxY),
-		paneLayoutSize:            paneLayoutSize,
-		fullscreenPane:            fullscreenPane,
-		sidebarTopPaneHeight:      program.sidebarTopPaneHeight(),
-		footer:                    program.footerPresenter(),
-		help:                      program.helpPresenter(),
-		helpVisible:               program.overlayState.helpVisible,
-		searchPromptVisible:       program.searchPromptVisible(),
-		modalEditor:               modalEditor,
-		buildPopup:                buildPopup,
-		transientErrorPopup:       transientErrorPopupLayoutState{message: program.overlayState.transientErrorPopup.message},
-		actionsPopupVisible:       actionsPopupVisible,
-		actionsPopupSearchVisible: actionsPopupSearchVisible,
-		actionsPopup:              program.actionsPopupPresenter(),
+	input := screenLayoutInput{
+		screenState:          program.screenState(),
+		contentMaxY:          program.layoutContentHeight(maxY),
+		paneLayoutSize:       paneLayoutSize,
+		fullscreenPane:       fullscreenPane,
+		sidebarTopPaneHeight: program.sidebarTopPaneHeight(),
+		footer:               program.footerPresenter(),
+		helpVisible:          program.overlayState.helpVisible,
+		searchPromptVisible:  program.searchPromptVisible(),
+		modalEditor:          modalEditor,
+		buildPopup:           buildPopup,
+		transientErrorPopup:  transientErrorPopupLayoutState{message: program.overlayState.transientErrorPopup.message},
+		actionsPopupVisible:  program.model != nil && program.model.ActionsPopupVisible(),
 	}
+	if input.helpVisible {
+		input.help = program.helpPresenter()
+	}
+	if input.actionsPopupVisible {
+		input.actionsPopup = program.actionsPopupPresenter()
+		input.actionsPopupSearchVisible = program.model.ActionsPopupSearchActive()
+	}
+	return input
 }
 
 func (program *Program) screenRenderers(input screenLayoutInput) map[string]ViewRenderer {
