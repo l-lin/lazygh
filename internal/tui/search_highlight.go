@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/l-lin/lazygh/internal/theme"
@@ -68,11 +69,10 @@ func parseHexColor(hexColor string) (int, int, int, bool) {
 		return 0, 0, 0, false
 	}
 
-	var red, green, blue int
-	_, err := fmt.Sscanf(trimmedColor, "%02x%02x%02x", &red, &green, &blue)
+	rgb, err := strconv.ParseUint(trimmedColor, 16, 24)
 	if err != nil {
 		return 0, 0, 0, false
 	}
 
-	return red, green, blue, true
+	return int(rgb >> 16), int(rgb >> 8 & 0xff), int(rgb & 0xff), true
 }
