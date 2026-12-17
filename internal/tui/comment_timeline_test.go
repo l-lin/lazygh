@@ -59,7 +59,7 @@ func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThr
 	}}
 	actual := model.conversationSections()
 	for _, section := range actual {
-		if !strings.Contains(section.header, "━━━") || strings.Contains(section.body, "━") || ansi.StringWidth(section.header) != model.width {
+		if !strings.Contains(section.header, "───") || strings.Contains(section.body, "━") || ansi.StringWidth(section.header) != model.width {
 			t.Errorf("unexpected activity boundary: %q", section.header)
 		}
 	}
@@ -144,8 +144,8 @@ func TestActivityHeader_GivenDiscussionTime_WhenRendering_ThenItAlignsTheAgeWith
 		width    int
 		expected string
 	}{
-		{30 * time.Second, 20, " Comment ━━━━━━ now"},
-		{2 * time.Hour, 20, " Comment ━━━ 2h ago"},
+		{30 * time.Second, 20, " Comment ────── now"},
+		{2 * time.Hour, 20, " Comment ─── 2h ago"},
 		{2 * time.Hour, 17, " Comment  2h ago"},
 		{2 * time.Hour, 12, " Comment"},
 	} {
@@ -161,7 +161,7 @@ func TestCommentTimeline_GivenCollapsedThreadWithLongPath_WhenRendering_ThenHead
 		InlineCommentThreads: []gh.PullRequestReviewThread{{Path: strings.Repeat("目录/", 15) + "main.go", Line: 42, IsResolved: true, IsOutdated: true}},
 	}}
 	actual := ansi.Strip(model.renderConversationsTab())
-	for _, expected := range []string{browserDetailCollapsedChevron, "main.go:42", "Resolved", "Outdated", "━━━"} {
+	for _, expected := range []string{browserDetailCollapsedChevron, "main.go:42", "Resolved", "Outdated", "───"} {
 		if !strings.Contains(actual, expected) || ansi.StringWidth(actual) != model.width {
 			t.Fatalf("expected %q in one header, actual %q", expected, actual)
 		}
