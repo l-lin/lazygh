@@ -11,6 +11,38 @@ import (
 	"github.com/l-lin/lazygh/internal/theme"
 )
 
+func TestCommitHeader_GivenTimelineDates_WhenRendered_ThenAgeFitsAtRight(t *testing.T) {
+	// GIVEN
+	now := time.Date(2026, 5, 20, 12, 0, 0, 0, time.UTC)
+	commit := gh.PullRequestCommit{OID: "abcdefg", MessageHeadline: "Fix login", CommittedDate: "2026-05-20T10:00:00Z", AuthoredDate: "2026-05-19T10:00:00Z"}
+	for _, tc := range []struct {
+		width    int
+		expected string
+	}{
+		{32, "● abcdefg Fix login ───── 2h ago"},
+		{27, "● abcdefg Fix login  2h ago"},
+		{24, "● abcdefg Fix login"},
+	} {
+		// WHEN
+		actual := ansi.Strip(renderCommitTimelineHeader(gh.PullRequest{}, commit, tc.width, now))
+		// THEN
+		if actual != tc.expected {
+			t.Errorf("got %q, want %q", actual, tc.expected)
+		}
+	}
+	commit.CommittedDate = ""
+	actual := ansi.Strip(renderCommitTimelineHeader(gh.PullRequest{}, commit, 32, now))
+	if expected := "● abcdefg Fix login ───── 1d ago"; actual != expected {
+		t.Errorf("got %q, want %q", actual, expected)
+	}
+	commit.AuthoredDate = ""
+	commit.MessageHeadline = "Fix login with a much longer title"
+	actual = ansi.Strip(renderCommitTimelineHeader(gh.PullRequest{}, commit, 24, now))
+	if expected := "● abcdefg Fix login… ───"; actual != expected {
+		t.Errorf("got %q, want %q", actual, expected)
+	}
+}
+
 func TestActivityTimeline_GivenLongDiff_WhenWrapped_ThenBothLinesContinue(t *testing.T) {
 	// GIVEN
 	document := newBrowserConversationDetailDocument("│ 1 : 2 │ abcdefghijklmnop", 14, true)

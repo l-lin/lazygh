@@ -290,7 +290,7 @@ func TestRenderPullRequestCommitsTab_GivenCommits_WhenFormatting_ThenItShowsATim
 	bodyLineIndex, bodyLine := given_detailDocumentLineContaining(t, actualDocument, "Rendered commit body")
 	expectedWidth := effectiveMarkdownWidth(72) - 2
 
-	if headerLine != "● e9a3253 reintroduce interactive gh pr" {
+	if !strings.HasPrefix(headerLine, "● e9a3253 reintroduce interactive gh pr ───") {
 		t.Fatalf("expected timeline header %q, actual %q", "● e9a3253 reintroduce interactive gh pr", headerLine)
 	}
 	if authorsLine != "│ Authors: nate smith" {
@@ -344,10 +344,10 @@ func TestRenderPullRequestCommitsTab_GivenMultipleCommits_WhenFormatting_ThenItO
 	_, newerBodyLine := given_detailDocumentLineContaining(t, actualDocument, "Rendered newer body")
 	_, olderBodyLine := given_detailDocumentLineContaining(t, actualDocument, "Rendered older body")
 
-	if newerHeaderLine != "● 2222222 newer commit" {
+	if !strings.HasPrefix(newerHeaderLine, "● 2222222 newer commit ───") {
 		t.Fatalf("expected newer header line %q, actual %q", "● 2222222 newer commit", newerHeaderLine)
 	}
-	if olderHeaderLine != "● 1111111 older commit" {
+	if !strings.HasPrefix(olderHeaderLine, "● 1111111 older commit ───") {
 		t.Fatalf("expected older header line %q, actual %q", "● 1111111 older commit", olderHeaderLine)
 	}
 	if newerHeaderLineIndex >= olderHeaderLineIndex {

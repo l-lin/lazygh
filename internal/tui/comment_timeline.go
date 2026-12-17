@@ -154,11 +154,15 @@ func renderConversationCommit(summary githubdomain.PullRequest, commit githubdom
 	if available <= 0 {
 		return row
 	}
-	const minSubjectWidth = 10
 	subject := strings.Join(strings.Fields(commit.MessageHeadline), " ")
 	if subject != "" {
-		budget := activityTitleWidth(available, stamp, min(minSubjectWidth, ansi.StringWidth(subject)))
-		row += " " + ansi.Truncate(subject, budget, "…")
+		row += " " + truncateCommitSubject(subject, stamp, available)
 	}
 	return alignActivityAge(row, stamp, width)
+}
+
+func truncateCommitSubject(subject, stamp string, available int) string {
+	const minSubjectWidth = 10
+	budget := activityTitleWidth(available, stamp, min(minSubjectWidth, ansi.StringWidth(subject)))
+	return ansi.Truncate(subject, budget, "…")
 }

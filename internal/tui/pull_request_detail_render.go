@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	githubdomain "github.com/l-lin/lazygh/internal/github"
 	"github.com/l-lin/lazygh/internal/theme"
 )
@@ -136,7 +137,7 @@ func renderPullRequestCommitSectionWithWordWrap(commit githubdomain.PullRequestC
 }
 
 func renderPullRequestCommitSectionWithWordWrapForSummary(summary githubdomain.PullRequest, commit githubdomain.PullRequestCommit, renderer MarkdownRenderer, width int, wordWrapEnabled bool) string {
-	sectionLines := []string{renderPullRequestCommitTimelineLine(renderPullRequestCommitTimelineDotPrefix(), renderPullRequestCommitHeaderForSummary(summary, commit))}
+	sectionLines := []string{renderCommitTimelineHeader(summary, commit, width, time.Now())}
 	for _, metadataLine := range filterEmptyStrings([]string{
 		renderPullRequestCommitAuthorsLine(commit.Authors),
 		renderPullRequestCommitTimestampsLine(commit),
@@ -150,46 +151,33 @@ func renderPullRequestCommitSectionWithWordWrapForSummary(summary githubdomain.P
 	return strings.Join(sectionLines, "\n")
 }
 
-func renderPullRequestCommitHeaderForSummary(summary githubdomain.PullRequest, commit githubdomain.PullRequestCommit) string {
-	header := renderPullRequestCommitHeader(commit)
+func renderCommitTimelineHeader(summary githubdomain.PullRequest, commit githubdomain.PullRequestCommit, width int, now time.Time) string {
+	label := ""
+	if posted, ok := pullRequestCommitSortTime(commit); ok {
+		label = activityAge(now.Sub(posted))
+	}
+	prefix := renderPullRequestCommitTimelineDotPrefix() + " "
+	sha := shortPullRequestCommitOID(commit.OID)
+	title := strings.TrimSpace(commit.MessageHeadline)
+	if sha == "" && title == "" {
+		title = "Commit"
+	}
+	header := ""
+	if sha != "" {
+		header = stylePullRequestReferenceText(sha)
+	}
+	available := width - ansi.StringWidth(prefix+header)
+	if title != "" && available > 1 {
+		if sha != "" {
+			header += " "
+			available--
+		}
+		header += stylePullRequestTitleText(truncateCommitSubject(title, label, available))
+	}
 	if url, ok := githubdomain.PullRequestCommitChangesURL(summary.Repository, summary.Number, commit.OID); ok {
-		return hyperlinkText(url, header, underlineEscape)
+		header = hyperlinkText(url, header, underlineEscape)
 	}
-	return header
-}
-
-func renderPullRequestCommitHeader(commit githubdomain.PullRequestCommit) string {
-	shortOID := shortPullRequestCommitOID(commit.OID)
-	headline := strings.TrimSpace(commit.MessageHeadline)
-	switch {
-	case shortOID != "" && headline != "":
-		return stylePullRequestReferenceText(shortOID) + " " + stylePullRequestTitleText(headline)
-	case headline != "":
-		return stylePullRequestTitleText(headline)
-	case shortOID != "":
-		return stylePullRequestReferenceText(shortOID)
-	default:
-		return stylePullRequestTitleText("Commit")
-	}
-}
-
-func renderPullRequestCommitHeaderText(commit githubdomain.PullRequestCommit) string {
-	shortOID := shortPullRequestCommitOID(commit.OID)
-	headline := strings.TrimSpace(commit.MessageHeadline)
-	switch {
-	case shortOID != "" && headline != "":
-		return shortOID + " " + headline
-	case headline != "":
-		return headline
-	case shortOID != "":
-		return shortOID
-	default:
-		return "Commit"
-	}
-}
-
-func renderPullRequestCommitHeaderLineText(commit githubdomain.PullRequestCommit) string {
-	return renderPullRequestCommitTimelineLine(detailCommitTimelineDot, renderPullRequestCommitHeaderText(commit))
+	return alignActivityAge(prefix+header, label, width)
 }
 
 func renderPullRequestCommitAuthorsLine(authors []githubdomain.PullRequestCommitAuthor) string {

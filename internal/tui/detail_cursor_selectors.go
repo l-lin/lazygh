@@ -107,7 +107,8 @@ func commitAtCursor(context pullRequestCommitsCursorContext) (githubdomain.PullR
 		if expectedCommitIndex >= len(orderedCommits) {
 			break
 		}
-		if string(line) != renderPullRequestCommitHeaderLineText(orderedCommits[expectedCommitIndex]) {
+		// Only headers start with a node. Titles can change with the pane width.
+		if len(line) == 0 || string(line[0]) != detailCommitTimelineDot {
 			continue
 		}
 		if documentLineIndex == lineIndex {
