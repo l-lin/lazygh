@@ -1,30 +1,53 @@
 package tui
 
 import (
-	"fmt"
+	"slices"
 
 	"github.com/jesseduffield/gocui"
 	"github.com/l-lin/lazygh/internal/theme"
 )
 
-func renderVisibleDetailDocumentView(view *gocui.View, document detailDocument, state detailViewState) {
-	viewportHeight := maxInt(1, viewPageSize(view))
-	plan := planVisibleDetailViewport(document, state.originRow, viewportHeight)
-	renderPlannedDetailDocumentRows(view, document, state, plan)
+type detailViewportRenderer struct {
+	view *gocui.View
+	rows []string
 }
 
-func renderPlannedDetailDocumentRows(view *gocui.View, document detailDocument, state detailViewState, plan detailViewportRenderPlan) {
+func renderVisibleDetailDocumentView(view *gocui.View, document detailDocument, state detailViewState) {
+	var renderer detailViewportRenderer
+	renderer.render(view, document, state)
+}
+
+func (renderer *detailViewportRenderer) render(view *gocui.View, document detailDocument, state detailViewState) {
 	if view == nil {
 		return
 	}
 
-	view.Clear()
+	viewportHeight := maxInt(1, viewPageSize(view))
+	plan := planVisibleDetailViewport(document, state.originRow, viewportHeight)
 	searchMatchRanges := detailSearchMatchRanges(state.searchMatches)
-	wroteRow := false
-	if plan.pinnedKnown {
-		wroteRow = renderDetailDocumentRowRange(view, document, state, searchMatchRanges, plan.pinnedStartRow, plan.pinnedEndRow, detailRowRenderOptions{backgroundOverrideHex: theme.StickyFileHeaderBackgroundHex}, wroteRow)
+	rows := make([]string, 0, min(viewportHeight, document.rowCount()))
+	appendRows := func(start, end int, options detailRowRenderOptions) {
+		for _, row := range document.rows[start:end] {
+			rows = append(rows, renderDetailRowWithOptions(document, row, searchMatchRanges, state, options))
+		}
 	}
-	wroteRow = renderDetailDocumentRowRange(view, document, state, searchMatchRanges, plan.bodyStartRow, plan.bodyEndRow, detailRowRenderOptions{}, wroteRow)
+	if plan.pinnedKnown {
+		appendRows(plan.pinnedStartRow, plan.pinnedEndRow, detailRowRenderOptions{backgroundOverrideHex: theme.StickyFileHeaderBackgroundHex})
+	}
+	appendRows(plan.bodyStartRow, plan.bodyEndRow, detailRowRenderOptions{})
+
+	// Compare ANSI output so style changes invalidate cells even when the text stays the same.
+	if renderer.view != view || view.LinesHeight() == 0 || !slices.Equal(renderer.rows, rows) {
+		view.Clear()
+		for index, row := range rows {
+			if index > 0 {
+				view.WriteString("\n")
+			}
+			view.WriteString(row)
+		}
+		renderer.view = view
+		renderer.rows = rows
+	}
 
 	cursorRow, cursorColumn := state.screenPosition(document)
 	originX := 0
@@ -39,22 +62,4 @@ func renderPlannedDetailDocumentRows(view *gocui.View, document detailDocument, 
 	}
 	view.SetOrigin(originX, 0)
 	view.SetCursor(cursorColumn, maxInt(cursorY, 0))
-}
-
-func renderDetailDocumentRowRange(view *gocui.View, document detailDocument, state detailViewState, searchMatchRanges map[int][]detailColumnRange, startRow int, endRow int, options detailRowRenderOptions, wroteRow bool) bool {
-	rowCount := document.rowCount()
-	if rowCount == 0 {
-		return wroteRow
-	}
-
-	startRow = clampInt(startRow, 0, rowCount-1)
-	endRow = clampInt(endRow, startRow+1, rowCount)
-	for rowIndex := startRow; rowIndex < endRow; rowIndex++ {
-		if wroteRow {
-			fmt.Fprint(view, "\n")
-		}
-		fmt.Fprint(view, renderDetailRowWithOptions(document, document.rows[rowIndex], searchMatchRanges, state, options))
-		wroteRow = true
-	}
-	return wroteRow
 }

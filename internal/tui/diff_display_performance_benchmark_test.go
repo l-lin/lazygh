@@ -15,13 +15,22 @@ func BenchmarkRenderDetailDocumentView_GivenLargeCachedDiff_WhenRenderingVisible
 	document := subject.currentDetailDocument(detailView)
 	state := subject.detailState.viewState
 
-	renderVisibleDetailDocumentView(detailView, document, state)
+	subject.detailViewport.render(detailView, document, state)
 
-	b.ReportAllocs()
-	b.ResetTimer()
-	for range b.N {
-		renderVisibleDetailDocumentView(detailView, document, state)
-	}
+	b.Run("unchanged", func(b *testing.B) {
+		b.ReportAllocs()
+		for range b.N {
+			subject.detailViewport.render(detailView, document, state)
+		}
+	})
+	b.Run("scroll", func(b *testing.B) {
+		b.ReportAllocs()
+		origin := state.originRow
+		for i := range b.N {
+			state.originRow = origin + i%2
+			subject.detailViewport.render(detailView, document, state)
+		}
+	})
 }
 
 // 2026-06-02 large row-build baselines on the same 10k-line fixture:

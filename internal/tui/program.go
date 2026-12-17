@@ -89,6 +89,7 @@ type programShellRuntime struct {
 	uiUpdater                            uiUpdater
 	loadingSpinnerAnimating              atomic.Bool
 	gui                                  *gocui.Gui
+	detailViewport                       detailViewportRenderer
 	keybindingRuntime                    keybindingRuntimeState
 	persistentCacheRuntime               persistentCacheRuntimeState
 	cacheWriter                          *persistentCacheWriter

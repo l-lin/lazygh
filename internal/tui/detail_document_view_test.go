@@ -12,6 +12,32 @@ import (
 	"github.com/l-lin/lazygh/internal/theme"
 )
 
+func TestDetailViewportRenderer_GivenUnchangedRows_WhenMovingCursor_ThenReusesCellsAndUpdatesCursor(t *testing.T) {
+	view := given_detailRenderTestView(t)
+	document := newDetailDocument(given_numberedDetailBody(12), view.InnerWidth())
+	state := newDetailViewState()
+	var subject detailViewportRenderer
+	subject.render(view, document, state)
+	expected := view.Buffer()
+
+	state.cursor = detailPosition{line: 1}
+	allocations := testing.AllocsPerRun(10, func() {
+		subject.render(view, document, state)
+	})
+
+	if allocations > 10 {
+		t.Errorf("expected at most 10 allocations for unchanged plain rows, actual %v", allocations)
+	}
+	if _, actual := view.Cursor(); actual != 1 {
+		t.Errorf("expected cursor row 1, actual %d", actual)
+	}
+	view.Clear()
+	subject.render(view, document, state)
+	if actual := view.Buffer(); actual != expected {
+		t.Errorf("expected cleared view to restore %q, actual %q", expected, actual)
+	}
+}
+
 func TestRefreshViews_GivenAScrolledDetailDocument_WhenRefreshing_ThenTheDetailBufferContainsOnlyVisibleRows(t *testing.T) {
 	model := NewModel(SeedData{Users: []Item{{Title: "Only user", Detail: given_numberedDetailBody(40)}}})
 	model.OpenDetail()
@@ -92,12 +118,14 @@ func TestRenderVisibleDetailDocumentView_GivenVisibleSearchAndYankHighlights_Whe
 	document := newDetailDocument(strings.Join([]string{"plain row", "search target", "YANK target", "omega"}, "\n"), actualView.InnerWidth())
 	subject := newDetailViewState()
 	subject.cursor = detailPosition{line: 1, column: 0}
+	var renderer detailViewportRenderer
+	renderer.render(actualView, document, subject)
 	subject.searchMatches = document.searchMatches("target")
 	subject.searchCacheDocumentID = document.id
 	subject.searchCacheQuery = "target"
 	subject.yankHighlight = detailYankHighlightState{active: true, start: detailPosition{line: 2, column: 0}, end: detailPosition{line: 2, column: 3}}
 
-	renderVisibleDetailDocumentView(actualView, document, subject)
+	renderer.render(actualView, document, subject)
 
 	then_viewLineSegmentHasSearchHighlightBackground(t, gui, viewDetailName, 1, "target")
 	then_viewLineSegmentHasBackgroundColor(t, gui, viewDetailName, 2, "YANK", given_searchHighlightColorHex(t), "yank highlight")

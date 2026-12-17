@@ -168,5 +168,5 @@ func (program *Program) renderNotificationsView(view *gocui.View) {
 }
 
 func (program *Program) renderDetailView(view *gocui.View) {
-	renderVisibleDetailDocumentView(view, program.currentDetailDocument(view), program.detailState.viewState)
+	program.detailViewport.render(view, program.currentDetailDocument(view), program.detailState.viewState)
 }

@@ -34,7 +34,6 @@ func renderDetailRowWithOptions(document detailDocument, row detailWrappedRow, s
 	if !row.empty && len(line) > 0 {
 		rowRunes = line[row.startColumn : row.endColumn+1]
 	}
-	paddingPrefix := markdownFullWidthLinePaddingPrefix(document.width, lineStylePrefixes, row.startColumn, row.endColumn, options.backgroundOverrideHex)
 	hasYankHighlight := false
 	for column := row.startColumn; column <= row.endColumn; column++ {
 		if state.isPositionYankHighlighted(document, detailPosition{line: row.line, column: column}) {
@@ -42,10 +41,11 @@ func renderDetailRowWithOptions(document detailDocument, row detailWrappedRow, s
 			break
 		}
 	}
-	if len(rowImages) == 0 && len(lineMatchRanges) == 0 && !hasYankHighlight && !state.mode.isVisual() && !detailLineHasStylePrefixes(lineStylePrefixes, row.startColumn, row.endColumn) && paddingPrefix == "" {
+	if len(rowImages) == 0 && len(lineMatchRanges) == 0 && !hasYankHighlight && !state.mode.isVisual() && options.backgroundOverrideHex == "" && !detailLineHasStylePrefixes(lineStylePrefixes, row.startColumn, row.endColumn) {
 		return prefixText + row.text
 	}
 
+	paddingPrefix := markdownFullWidthLinePaddingPrefix(document.width, lineStylePrefixes, row.startColumn, row.endColumn, options.backgroundOverrideHex)
 	visibleWidth := len(rowRunes)
 	for _, image := range rowImages {
 		imageEnd := image.column + image.columns
@@ -122,10 +122,10 @@ func detailRowPrefixLine(document detailDocument, row detailWrappedRow) styledTe
 		return styledTextLine{}
 	}
 
-	prefixLine := cloneStyledTextLine(document.prefixLines[row.line])
 	if row.startColumn == 0 {
-		return prefixLine
+		return document.prefixLines[row.line]
 	}
+	prefixLine := cloneStyledTextLine(document.prefixLines[row.line])
 	for index, character := range prefixLine.runes {
 		if character == '│' || character == ' ' || character == '\t' {
 			continue
