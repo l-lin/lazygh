@@ -8,8 +8,9 @@ import (
 )
 
 type detailViewportRenderer struct {
-	view *gocui.View
-	rows []string
+	view       *gocui.View
+	rows       []string
+	cellCounts []int
 }
 
 func renderVisibleDetailDocumentView(view *gocui.View, document detailDocument, state detailViewState) {
@@ -38,12 +39,9 @@ func (renderer *detailViewportRenderer) render(view *gocui.View, document detail
 
 	// Compare ANSI output so style changes invalidate cells even when the text stays the same.
 	if renderer.view != view || view.LinesHeight() == 0 || !slices.Equal(renderer.rows, rows) {
-		view.Clear()
-		for index, row := range rows {
-			if index > 0 {
-				view.WriteString("\n")
-			}
-			view.WriteString(row)
+		reuse := renderer.view == view && len(rows) == len(renderer.cellCounts) && view.LinesHeight() == len(rows)
+		if !reuse || !renderer.writeRows(view, rows, true) {
+			renderer.writeRows(view, rows, false)
 		}
 		renderer.view = view
 		renderer.rows = rows
@@ -62,4 +60,27 @@ func (renderer *detailViewportRenderer) render(view *gocui.View, document detail
 	}
 	view.SetOrigin(originX, 0)
 	view.SetCursor(cursorColumn, maxInt(cursorY, 0))
+}
+
+func (renderer *detailViewportRenderer) writeRows(view *gocui.View, rows []string, reuse bool) bool {
+	if reuse {
+		view.Rewind()
+		view.FlushStaleCells()
+	} else {
+		view.Clear()
+		renderer.cellCounts = make([]int, len(rows))
+	}
+	for index, row := range rows {
+		if index > 0 {
+			view.WriteString("\n")
+		}
+		view.WriteString(row)
+		// Rewind preserves trailing cells. Use gocui's cell count, not the byte or display width.
+		cells, _ := view.WritePos()
+		if reuse && cells < renderer.cellCounts[index] {
+			return false
+		}
+		renderer.cellCounts[index] = cells
+	}
+	return true
 }

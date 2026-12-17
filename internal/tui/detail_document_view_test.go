@@ -12,6 +12,59 @@ import (
 	"github.com/l-lin/lazygh/internal/theme"
 )
 
+func TestDetailViewportRenderer_GivenEqualLengthRows_WhenScrolling_ThenReusesCellStorage(t *testing.T) {
+	view := given_detailRenderTestView(t)
+	document := newDetailDocument(given_numberedDetailBody(12), view.InnerWidth())
+	state := newDetailViewState()
+	var subject detailViewportRenderer
+	fresh := testing.AllocsPerRun(10, func() {
+		renderVisibleDetailDocumentView(view, document, state)
+	})
+	subject.render(view, document, state)
+	actual := testing.AllocsPerRun(10, func() {
+		state.originRow = 1 - state.originRow
+		subject.render(view, document, state)
+	})
+	expected := fresh - float64(view.InnerHeight()*3)
+	if actual > expected {
+		t.Fatalf("expected at most %.0f allocations, actual %.0f (fresh %.0f)", expected, actual, fresh)
+	}
+}
+
+func TestDetailViewportRenderer_GivenMixedRows_WhenScrollingAndResizing_ThenMatchesFreshRender(t *testing.T) {
+	gui := given_headlessGuiWithSize(t, 100, 20)
+	defer gui.Close()
+	var subject detailViewportRenderer
+	for _, width := range []int{38, 18, 48} {
+		view, err := gui.SetView(viewDetailName, 0, 0, width+1, 6, 0)
+		if err != nil && !isUnknownViewError(err) {
+			t.Fatal(err)
+		}
+		for _, document := range []detailDocument{
+			newDetailDocument(given_numberedDetailBody(12), width),
+			newDetailDocumentWithWrap("longer row\nx\n\n世界\né\n"+strings.Repeat("wrapped text ", 6)+"\nend", width, true),
+			given_browserChangesStickyTestDocument(t, width),
+		} {
+			for step := 0; step < 2*document.rowCount(); step++ {
+				state := newDetailViewState()
+				state.originRow = min(step, 2*document.rowCount()-1-step)
+				state.cursor = document.positionForRow(state.originRow, 1)
+				subject.render(view, document, state)
+				fresh := gocui.NewView("fresh", 0, 0, width+1, 6, gocui.OutputTrue)
+				renderVisibleDetailDocumentView(fresh, document, state)
+				if actual, expected := view.ViewBufferLines(), fresh.ViewBufferLines(); !slices.Equal(actual, expected) {
+					t.Fatalf("width %d step %d: expected %q, actual %q", width, step, expected, actual)
+				}
+				actualX, actualY := view.Cursor()
+				expectedX, expectedY := fresh.Cursor()
+				if actualX != expectedX || actualY != expectedY {
+					t.Fatalf("expected cursor %d,%d, actual %d,%d", expectedX, expectedY, actualX, actualY)
+				}
+			}
+		}
+	}
+}
+
 func TestDetailViewportRenderer_GivenUnchangedRows_WhenMovingCursor_ThenReusesCellsAndUpdatesCursor(t *testing.T) {
 	view := given_detailRenderTestView(t)
 	document := newDetailDocument(given_numberedDetailBody(12), view.InnerWidth())
@@ -129,6 +182,17 @@ func TestRenderVisibleDetailDocumentView_GivenVisibleSearchAndYankHighlights_Whe
 
 	then_viewLineSegmentHasSearchHighlightBackground(t, gui, viewDetailName, 1, "target")
 	then_viewLineSegmentHasBackgroundColor(t, gui, viewDetailName, 2, "YANK", given_searchHighlightColorHex(t), "yank highlight")
+
+	subject = newDetailViewState()
+	renderer.render(actualView, document, subject)
+	cells, width, x, y := given_screenCellsForViewSegment(t, gui, viewDetailName, 1, "target")
+	actual := cells[y*width+x].Style
+	renderVisibleDetailDocumentView(actualView, document, subject)
+	cells, width, x, y = given_screenCellsForViewSegment(t, gui, viewDetailName, 1, "target")
+	expected := cells[y*width+x].Style
+	if actual != expected {
+		t.Fatalf("expected fresh style %v after clearing search, actual %v", expected, actual)
+	}
 }
 
 func TestRenderVisibleDetailDocumentView_GivenAWrappedDiffContinuationRow_WhenRenderingFromTheMiddle_ThenItKeepsTheContinuationGutter(t *testing.T) {
