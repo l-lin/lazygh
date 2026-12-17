@@ -11,9 +11,10 @@ const mermaidSourceLimit = 32 << 10
 // Reject syntax that the renderer can silently discard. Keep a count of directed
 // edges and check the labels against the generated SVG before rasterization.
 type mermaidInput struct {
-	source   string
-	edges    int
-	required []string
+	source      string
+	edges       int
+	required    []string
+	cardAnchors []string
 }
 
 var (
@@ -74,6 +75,12 @@ func prepareMermaid(source string, textColor string) (mermaidInput, error) {
 	}
 	if len(statements) == 0 {
 		return input, errMermaidSyntax
+	}
+	switch statements[0] {
+	case "classDiagram", "erDiagram":
+		return prepareMermaidRelations(statements)
+	case "stateDiagram", "stateDiagram-v2":
+		return prepareMermaidStates(statements)
 	}
 	sequence := statements[0] == "sequenceDiagram"
 	if !sequence && !mermaidFlowHeader.MatchString(statements[0]) {

@@ -104,7 +104,19 @@ These are separate measurements, not per-command refresh attribution. They help 
 
 ### Mermaid diagrams
 
-By default, `lazygh` renders supported flowcharts and sequence diagrams in fenced `mermaid` blocks in read-only PR views.
+By default, `lazygh` renders fenced `mermaid` blocks in read-only PR views.
+It supports flowcharts, sequence diagrams, and these diagram types:
+
+| Header | Supported content |
+| --- | --- |
+| `classDiagram` | Members, relationships, multiplicities, generics, annotations, and namespaces |
+| `erDiagram` | Single-token entity names, relationships, and cardinalities. Each attribute row keeps its keys and comments as text. |
+| `stateDiagram`, `stateDiagram-v2` | Transitions, aliases, descriptions, composite states, notes, choices, forks, and joins |
+
+Both state headers use the same layout.
+For these three types, unsupported styles cause `lazygh` to show the source.
+The same applies to quoted ER entity names, ER aliases, and parallel state regions (`--`).
+
 It renders diagrams locally in memory. Inline display requires a terminal that supports the Kitty graphics protocol.
 
 Search matches visible labels, participant names, and messages. Each matching diagram counts once.
