@@ -2,6 +2,48 @@ package tui
 
 import "testing"
 
+func TestFooterPresenter_GivenReviewDescription_WhenResolvingHints_ThenSkipsUnusedTargets(t *testing.T) {
+	subject, gui := given_reviewDescriptionBenchmarkProgram(t)
+	defer gui.Close()
+
+	actual := testing.AllocsPerRun(5, func() {
+		subject.withRefreshReadCache(func() {
+			_ = subject.footerPresenter().statusLineKeyHintsText()
+		})
+	})
+	const expected = 400
+	if actual > expected {
+		t.Fatalf("expected at most %d allocations, actual %v", expected, actual)
+	}
+}
+
+func TestScreenComposition_GivenNarrowLayoutWithSearch_WhenPlanningFooters_ThenOnlyVisibleFootersHaveRenderers(t *testing.T) {
+	model := given_model()
+	model.StartSearch()
+	model.UpdateSearchDraft("2")
+	model.SubmitSearch()
+	subject := NewProgramWithModel(model)
+	for _, width := range []int{32, 120} {
+		composition := subject.screenCompositionForSize(width, 30)
+		for _, frame := range composition.Layout.FooterFrames {
+			_, actual := composition.Renderers[frame.ViewName]
+			expected := frame.Visible
+			if actual != expected {
+				t.Errorf("width %d, %s: expected renderer %v, actual %v", width, frame.ViewName, expected, actual)
+			}
+		}
+	}
+}
+
+func TestFooterPresenter_GivenNoAppliedSearch_WhenCollectingSummaries_ThenAllocatesNothing(t *testing.T) {
+	subject := NewProgramWithModel(given_model())
+	screen := subject.screenState()
+	actual := testing.AllocsPerRun(5, func() { _ = subject.paneSearchSummaries(screen) })
+	if actual != 0 {
+		t.Fatalf("expected no allocations, actual %v", actual)
+	}
+}
+
 func TestFooterPresenter_GivenActiveSearchOnTheSamePane_WhenResolvingPaneFooterState_ThenItHidesTheAppliedSearchSummary(t *testing.T) {
 	model := given_model()
 	model.StartSearchForTarget(FocusUserView, MyPullRequestsTab)
@@ -25,10 +67,9 @@ func TestFooterPresenter_GivenFocusedPullRequestsPaneAndResolvedBindings_WhenRes
 	model.FocusPullRequestsView()
 
 	subject := footerPresenter{
-		model:                 model,
-		screenState:           model.ScreenState(),
-		keyResolver:           newKeybindingLabelResolver(given_footerResolvedActions()),
-		actionsPopupAvailable: true,
+		model:       model,
+		screenState: model.ScreenState(),
+		keyResolver: newKeybindingLabelResolver(given_footerResolvedActions()),
 	}
 
 	actual := subject.statusLineKeyHintsText()

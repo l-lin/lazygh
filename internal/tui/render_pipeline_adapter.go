@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"strings"
-
 	"github.com/jesseduffield/gocui"
 )
 
@@ -16,7 +14,8 @@ func (program *Program) screenCompositionForSize(maxX int, maxY int) screenCompo
 	}
 
 	input := program.screenLayoutInput(maxY)
-	return screenComposition{Layout: buildScreenLayout(input, maxX, maxY), Renderers: program.screenRenderers(input)}
+	layout := buildScreenLayout(input, maxX, maxY)
+	return screenComposition{Layout: layout, Renderers: program.screenRenderers(layout)}
 }
 
 func (program *Program) screenLayoutInput(maxY int) screenLayoutInput {
@@ -46,13 +45,14 @@ func (program *Program) screenLayoutInput(maxY int) screenLayoutInput {
 		fullscreenPane = program.model.FullscreenPane()
 	}
 
+	footer := program.footerPresenter()
 	input := screenLayoutInput{
-		screenState:          program.screenState(),
+		screenState:          footer.screenState,
 		contentMaxY:          program.layoutContentHeight(maxY),
 		paneLayoutSize:       paneLayoutSize,
 		fullscreenPane:       fullscreenPane,
 		sidebarTopPaneHeight: program.sidebarTopPaneHeight(),
-		footer:               program.footerPresenter(),
+		footer:               footer,
 		helpVisible:          program.overlayState.helpVisible,
 		searchPromptVisible:  program.searchPromptVisible(),
 		modalEditor:          modalEditor,
@@ -70,7 +70,7 @@ func (program *Program) screenLayoutInput(maxY int) screenLayoutInput {
 	return input
 }
 
-func (program *Program) screenRenderers(input screenLayoutInput) map[string]ViewRenderer {
+func (program *Program) screenRenderers(layout ScreenLayout) map[string]ViewRenderer {
 	if program == nil {
 		return nil
 	}
@@ -91,23 +91,23 @@ func (program *Program) screenRenderers(input screenLayoutInput) map[string]View
 		viewStatusLineName:           viewRendererFuncs{configure: program.configureStatusLineView, render: program.renderStatusLineView},
 	}
 
-	for _, footerName := range []string{viewUserFooterName, viewPullRequestsFooterName, viewNotificationsFooterName, viewDetailFooterName} {
-		footerText := strings.TrimSpace(input.footer.paneFooterStateFor(focusForFooterName(footerName)).Text())
-		renderers[footerName] = viewRendererFuncs{
+	for _, frame := range layout.FooterFrames {
+		if !frame.Visible {
+			continue
+		}
+		renderers[frame.ViewName] = viewRendererFuncs{
 			configure: program.configurePaneFooterView,
-			render: func(text string) viewRenderer {
-				return func(view *gocui.View) {
-					program.renderPaneFooterView(view, text)
-				}
-			}(footerText),
+			render: func(view *gocui.View) {
+				program.renderPaneFooterView(view, frame.Text)
+			},
 		}
 	}
 
-	if keyHintsText := strings.TrimSpace(input.footer.statusLineKeyHintsText()); keyHintsText != "" {
+	if frame := layout.StatusLineKeyHints; frame.Visible {
 		renderers[viewStatusLineKeyHintsName] = viewRendererFuncs{
 			configure: program.configureStatusLineKeyHintsView,
 			render: func(view *gocui.View) {
-				program.renderStatusLineKeyHintsView(view, keyHintsText)
+				program.renderStatusLineKeyHintsView(view, frame.Text)
 			},
 		}
 	}

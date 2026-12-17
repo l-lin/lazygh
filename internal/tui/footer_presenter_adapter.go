@@ -17,37 +17,49 @@ func (program *Program) footerPresenter() footerPresenter {
 		submitFallback = program.overlayState.modalEditor.submitHintFallback()
 	}
 
-	_, notificationSelectionVisible := program.selectedNotificationActionTarget()
+	screen := program.screenState()
+	catalog := program.currentKeybindingCatalog()
 	presenter := footerPresenter{
-		model:                            program.model,
-		screenState:                      program.screenState(),
-		keyResolver:                      program.keybindingLabelResolver(),
-		helpVisible:                      program.overlayState.helpVisible,
-		modalEditorVisible:               program.modalEditorVisible(),
-		searchPromptVisible:              program.searchPromptVisible(),
-		commandMode:                      program.commandModeActive(),
-		pullRequestBuildPopupVisible:     program.pullRequestBuildRunPopupVisible(),
-		assigneePickerVisible:            program.assigneePickerVisible(),
-		notificationSelectionVisible:     notificationSelectionVisible,
-		commentShortcutAvailable:         program.paneFooterCommentShortcutAvailable(),
-		inlineCommentResolutionAvailable: program.inlineCommentResolutionShortcutAvailable(),
-		inlineCommentResolutionHintLabel: program.inlineCommentResolutionShortcutHintLabel(),
-		pullRequestBrowserAvailable:      program.pullRequestBrowserShortcutAvailable(),
-		actionsPopupAvailable:            program.paneFooterActionsAvailable(),
-		modalEditorSubmitAction:          submitAction,
-		modalEditorSubmitFallback:        submitFallback,
-		paneSearchSummaries:              program.paneSearchSummaries(),
+		model:                        program.model,
+		screenState:                  screen,
+		keyResolver:                  catalog.labels,
+		helpVisible:                  program.overlayState.helpVisible,
+		modalEditorVisible:           program.modalEditorVisible(),
+		searchPromptVisible:          program.searchPromptVisible(),
+		commandMode:                  program.commandModeActive(),
+		pullRequestBuildPopupVisible: program.pullRequestBuildRunPopupVisible(),
+		assigneePickerVisible:        program.assigneePickerVisible(),
+		modalEditorSubmitAction:      submitAction,
+		modalEditorSubmitFallback:    submitFallback,
+		paneSearchSummaries:          program.paneSearchSummaries(screen),
+	}
+	switch presenter.screenState.KeyHintContext() {
+	case KeyHintContextBuildInfo:
+		presenter.pullRequestBrowserAvailable = program.pullRequestBrowserShortcutAvailable()
+	case KeyHintContextMainPanel, KeyHintContextSidePanel:
+		focus := presenter.screenState.ActiveView().Focus
+		if focus == FocusNotificationsView {
+			_, presenter.notificationSelectionVisible = program.selectedNotificationActionTarget()
+		}
+		if focus == FocusDetailView && catalog.context.resolveThread {
+			presenter.inlineCommentResolutionHintLabel = program.inlineCommentResolutionShortcutHintLabel()
+		}
+		if focus == FocusPullRequestsView || focus == FocusDetailView {
+			hint := presenter.paneFooterOverriddenKeyHint("comment", keybindingActionID{scope: keymapScopePullRequests, action: "comment_on_pull_request"})
+			if hint != "" && program.paneFooterCommentShortcutAvailable(focus) {
+				presenter.commentHint = hint
+			}
+		}
 	}
 	program.cacheFooterPresenter(presenter)
 	return presenter
 }
 
-func (program *Program) paneFooterCommentShortcutAvailable() bool {
+func (program *Program) paneFooterCommentShortcutAvailable(focus Focus) bool {
 	if program == nil || program.model == nil {
 		return false
 	}
 
-	focus := program.screenState().ActiveView().Focus
 	switch focus {
 	case FocusPullRequestsView:
 		if program.actionContext().IsReviewContext() {
@@ -74,37 +86,38 @@ func (program *Program) paneFooterCommentShortcutAvailable() bool {
 	}
 }
 
-func (program *Program) paneFooterActionsAvailable() bool {
-	if program == nil || program.model == nil {
-		return false
-	}
-	_, ok := paneFooterActionsActionID(program.screenState().ActiveView().Focus)
-	return ok
-}
-
-func (program *Program) paneSearchSummaries() map[Focus]string {
+func (program *Program) paneSearchSummaries(screen ScreenState) map[Focus]string {
 	if program == nil || program.model == nil {
 		return nil
 	}
 
-	detailQuery := program.model.appliedSearchQuery(SearchTargetDetail, MyPullRequestsTab)
-	detailSearchSummary := ""
-	if strings.TrimSpace(detailQuery) != "" {
-		detailSearchSummary = searchSummaryText(detailQuery, len(program.currentDetailDocument(nil).searchMatches(detailQuery)))
-	}
-	if program.actionContext().IsReviewContext() {
-		reviewTreeQuery := program.reviewFileTreeSearchQuery()
-		return map[Focus]string{
-			FocusPullRequestsView: searchSummaryText(reviewTreeQuery, program.reviewFileTreeSearchMatchCount(reviewTreeQuery)),
-			FocusDetailView:       detailSearchSummary,
+	var summaries map[Focus]string
+	add := func(focus Focus, query string, count func() int) {
+		if strings.TrimSpace(query) == "" {
+			return
 		}
+		if summaries == nil {
+			summaries = make(map[Focus]string)
+		}
+		summaries[focus] = searchSummaryText(query, count())
 	}
 
-	activePullRequestTab := program.model.ActivePullRequestTab()
-	return map[Focus]string{
-		FocusUserView:          searchSummaryText(program.model.appliedSearchQuery(SearchTargetUser, MyPullRequestsTab), len(program.model.VisibleUsers())),
-		FocusPullRequestsView:  searchSummaryText(program.model.appliedSearchQuery(SearchTargetPullRequests, activePullRequestTab), len(program.model.VisiblePullRequests())),
-		FocusNotificationsView: searchSummaryText(program.model.appliedSearchQuery(SearchTargetNotifications, MyPullRequestsTab), len(program.model.VisibleNotifications())),
-		FocusDetailView:        detailSearchSummary,
+	model := program.model
+	detailQuery := model.appliedSearchQuery(SearchTargetDetail, MyPullRequestsTab)
+	add(FocusDetailView, detailQuery, func() int {
+		return len(program.currentDetailDocument(nil).searchMatches(detailQuery))
+	})
+	if isReviewScreenMode(screen.Mode) {
+		query := program.reviewFileTreeSearchQuery()
+		add(FocusPullRequestsView, query, func() int { return program.reviewFileTreeSearchMatchCount(query) })
+		return summaries
 	}
+
+	add(FocusUserView, model.appliedSearchQuery(SearchTargetUser, MyPullRequestsTab), func() int { return len(model.visibleUserIndexes()) })
+	if projection := projectScreenStateApplication(screen); projection.hasPullRequestTab {
+		tab := projection.activePullRequestTab
+		add(FocusPullRequestsView, model.appliedSearchQuery(SearchTargetPullRequests, tab), func() int { return len(model.visiblePullRequestIndexes(tab)) })
+	}
+	add(FocusNotificationsView, model.appliedSearchQuery(SearchTargetNotifications, MyPullRequestsTab), func() int { return len(model.visibleNotificationIndexes()) })
+	return summaries
 }

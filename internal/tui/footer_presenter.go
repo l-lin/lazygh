@@ -13,11 +13,9 @@ type footerPresenter struct {
 	pullRequestBuildPopupVisible     bool
 	assigneePickerVisible            bool
 	notificationSelectionVisible     bool
-	commentShortcutAvailable         bool
-	inlineCommentResolutionAvailable bool
+	commentHint                      string
 	inlineCommentResolutionHintLabel string
 	pullRequestBrowserAvailable      bool
-	actionsPopupAvailable            bool
 	modalEditorSubmitAction          string
 	modalEditorSubmitFallback        string
 	paneSearchSummaries              map[Focus]string
@@ -214,8 +212,8 @@ func (presenter footerPresenter) paneFooterKeyHintsText(focus Focus) string {
 			presenter.paneFooterKeyHint("done", keybindingActionID{scope: keymapScopeNotifications, action: "mark_notification_done"}),
 		)
 	}
-	if commentHint := presenter.paneFooterCommentHint(focus); commentHint != "" {
-		hints = append(hints, commentHint)
+	if presenter.commentHint != "" {
+		hints = append(hints, presenter.commentHint)
 	}
 	if inlineCommentResolutionHint := presenter.paneFooterInlineCommentResolutionHint(focus); inlineCommentResolutionHint != "" {
 		hints = append(hints, inlineCommentResolutionHint)
@@ -253,16 +251,6 @@ func (presenter footerPresenter) paneFooterKeyHint(label string, actionIDs ...ke
 	return presenter.statusLineKeyHint(label, "", actionIDs...)
 }
 
-func (presenter footerPresenter) paneFooterCommentHint(focus Focus) string {
-	if !presenter.commentShortcutAvailable {
-		return ""
-	}
-	if focus != FocusPullRequestsView && focus != FocusDetailView {
-		return ""
-	}
-	return presenter.paneFooterOverriddenKeyHint("comment", keybindingActionID{scope: keymapScopePullRequests, action: "comment_on_pull_request"})
-}
-
 func (presenter footerPresenter) paneFooterOverriddenKeyHint(label string, actionIDs ...keybindingActionID) string {
 	actualLabels, ok, hasOverride := presenter.keyResolver.resolvedKeyLabels(actionIDs...)
 	if !ok || !hasOverride || len(actualLabels) == 0 {
@@ -272,7 +260,7 @@ func (presenter footerPresenter) paneFooterOverriddenKeyHint(label string, actio
 }
 
 func (presenter footerPresenter) paneFooterInlineCommentResolutionHint(focus Focus) string {
-	if !presenter.inlineCommentResolutionAvailable || focus != FocusDetailView || presenter.inlineCommentResolutionHintLabel == "" {
+	if focus != FocusDetailView || presenter.inlineCommentResolutionHintLabel == "" {
 		return ""
 	}
 	return presenter.statusLineKeyHint(presenter.inlineCommentResolutionHintLabel, "Ctrl+R", keybindingActionID{scope: keymapScopePullRequests, action: "toggle_inline_comment_resolution"})
@@ -280,7 +268,7 @@ func (presenter footerPresenter) paneFooterInlineCommentResolutionHint(focus Foc
 
 func (presenter footerPresenter) paneFooterActionsHint(focus Focus) string {
 	actionID, ok := paneFooterActionsActionID(focus)
-	if !ok || !presenter.actionsPopupAvailable {
+	if !ok {
 		return ""
 	}
 	return presenter.paneFooterKeyHint("action", actionID)

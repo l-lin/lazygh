@@ -115,7 +115,7 @@ The render layer is mostly read-only now. Expensive document building and cache 
 
 `detailReadModel` now handles two browser diff surfaces. The normal `Changes` tab reads the pull-request diff cache. The optional commit-diff tab reads its own commit-diff cache, renders through the same review-diff document pipeline, and stays read-only.
 
-`refreshViews()` uses a short-lived read cache for presenters, popup actions, the keybinding catalog, and review-session read models.
+`refreshViews()` uses a short-lived read cache for presenters, popup actions, the keybinding catalog, and review-session read models. Layout stores formatted pane footers and status key hints in their frames. Renderers use that text without formatting it again.
 
 `keybindingRuntimeState` keeps one catalog of resolved actions, labels, and base binding specifications per program. The program rebuilds it when `keybindingContext` changes or the user applies keymap overrides. `registeredKeybindingSpecs()` adds temporary motion and visual-mode bindings separately. Shell sync reuses the last successful registration for the same GUI, catalog, and temporary bindings. Pending character motions still require a fingerprint because the current line supplies Unicode targets.
 Actions-popup filtered matches are derived from current popup state during update or read-side projections instead of being repaired in the post-update shell hook.

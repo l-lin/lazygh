@@ -32,6 +32,7 @@ func (renderer viewRendererFuncs) Render(view *gocui.View) {
 
 type screenViewFrame struct {
 	ViewName string
+	Text     string
 	Frame    paneFrame
 	Visible  bool
 	OnTop    bool
@@ -169,7 +170,7 @@ func buildScreenLayout(input screenLayoutInput, maxX int, maxY int) ScreenLayout
 			continue
 		}
 		text := strings.TrimSpace(input.footer.paneFooterStateFor(focus).Text())
-		layout.FooterFrames[index] = screenViewFrame{ViewName: footerName, Frame: paneBottomOverlayFrame(parentFrame.Frame), Visible: text != "", OnTop: true}
+		layout.FooterFrames[index] = screenViewFrame{ViewName: footerName, Text: text, Frame: paneBottomOverlayFrame(parentFrame.Frame), Visible: text != "", OnTop: true}
 	}
 
 	for _, overlayViewName := range []string{viewHelpName, viewSearchName, viewModalEditorName, viewPullRequestBuildInfoName, viewActionsPopupChromeName, viewActionsPopupName, viewActionsPopupSearchName, viewTransientErrorPopupName} {
@@ -179,7 +180,7 @@ func buildScreenLayout(input screenLayoutInput, maxX int, maxY int) ScreenLayout
 	keyHintsText := strings.TrimSpace(input.footer.statusLineKeyHintsText())
 	layout.StatusLineKeyHints = screenViewFrame{ViewName: viewStatusLineKeyHintsName, Visible: false, OnTop: true}
 	if keyHintsText != "" {
-		layout.StatusLineKeyHints = screenViewFrame{ViewName: viewStatusLineKeyHintsName, Frame: statusLineKeyHintsFrame(maxX, maxY, keyHintsText), Visible: true, OnTop: true}
+		layout.StatusLineKeyHints = screenViewFrame{ViewName: viewStatusLineKeyHintsName, Text: keyHintsText, Frame: statusLineKeyHintsFrame(maxX, maxY, keyHintsText), Visible: true, OnTop: true}
 	}
 
 	return layout
