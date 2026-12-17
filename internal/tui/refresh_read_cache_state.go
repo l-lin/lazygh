@@ -18,9 +18,8 @@ func (state refreshReadCacheState) withReviewSessionReadModel(model reviewSessio
 	return state
 }
 
-func (state refreshReadCacheState) withKeybindingResolver(resolver keybindingLabelResolver) refreshReadCacheState {
-	state.keybindingResolver = resolver
-	state.keybindingResolverSet = true
+func (state refreshReadCacheState) withKeybindingCatalog(catalog *keybindingCatalog) refreshReadCacheState {
+	state.keybindingCatalog = catalog
 	return state
 }
 

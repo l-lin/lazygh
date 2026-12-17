@@ -69,6 +69,7 @@ type listViewportRuntimeState struct {
 }
 
 type keybindingRuntimeState struct {
+	catalog               *keybindingCatalog
 	registeredFingerprint string
 }
 

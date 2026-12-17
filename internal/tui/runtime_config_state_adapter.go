@@ -16,6 +16,10 @@ func (program *Program) setRuntimeKeymapOverrides(overrides appconfig.KeymapOver
 	program.updateRuntimeConfig(func(state runtimeConfigState) runtimeConfigState {
 		return state.withKeymapOverrides(overrides)
 	})
+	program.updateKeybindingRuntime(func(state keybindingRuntimeState) keybindingRuntimeState {
+		state.catalog = nil
+		return state
+	})
 }
 
 func (program *Program) setRuntimePullRequestConfig(config appconfig.PullRequestConfig) {

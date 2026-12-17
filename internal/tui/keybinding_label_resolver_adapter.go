@@ -16,11 +16,5 @@ func (program *Program) keybindingLabelResolver() keybindingLabelResolver {
 	if program == nil {
 		return keybindingLabelResolver{}
 	}
-	if program.refreshReadCache.enabled && program.refreshReadCache.keybindingResolverSet {
-		return program.refreshReadCache.keybindingResolver
-	}
-
-	resolver := newKeybindingLabelResolver(program.resolvedKeybindingActions())
-	program.cacheKeybindingLabelResolver(resolver)
-	return resolver
+	return program.currentKeybindingCatalog().labels
 }

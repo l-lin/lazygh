@@ -6,7 +6,24 @@ import (
 	appconfig "github.com/l-lin/lazygh/internal/config"
 )
 
-func TestResolvedKeybindingActions_GivenCachedLabels_WhenResolvingAgain_ThenReusesActionsOnlyForThisRefresh(t *testing.T) {
+func TestKeybindings_GivenUnchangedContext_WhenRefreshing_ThenReusesActionsLabelsAndSpecs(t *testing.T) {
+	subject, gui := given_reviewDescriptionBenchmarkProgram(t)
+	defer gui.Close()
+
+	actual := testing.AllocsPerRun(5, func() {
+		subject.withRefreshReadCache(func() {
+			subject.keybindingLabelResolver()
+			subject.keybindingSpecs()
+		})
+	})
+
+	const expected = 500
+	if actual > expected {
+		t.Errorf("expected at most %d allocations per refresh, actual %v", expected, actual)
+	}
+}
+
+func TestResolvedKeybindingActions_GivenCachedLabels_WhenOverridesChange_ThenRefreshUsesNewBindings(t *testing.T) {
 	subject, gui := given_reviewDescriptionBenchmarkProgram(t)
 	defer gui.Close()
 
@@ -27,7 +44,11 @@ func TestResolvedKeybindingActions_GivenCachedLabels_WhenResolvingAgain_ThenReus
 		if actual != expected {
 			t.Errorf("expected updated quit key %q, actual %q", expected, actual)
 		}
+		then_bindingExists(t, subject.keybindingSpecs(), keybindingSpec{key: 'Q', handler: subject.quit})
 	})
+
+	subject.setRuntimeKeymapOverrides(nil)
+	then_bindingDoesNotExist(t, subject.keybindingSpecs(), "", 'Q')
 }
 
 func TestRefreshReadCacheState_GivenPopupMemoization_WhenCachingActionsAndVisibleLines_ThenItReturnsUpdatedCopiesWithoutMutatingTheOriginal(t *testing.T) {
@@ -63,20 +84,20 @@ func TestRefreshReadCacheState_GivenPopupMemoization_WhenCachingActionsAndVisibl
 	}
 }
 
-func TestRefreshReadCacheState_GivenPresenterSnapshots_WhenCachingResolverFooterPopupAndReviewModel_ThenItReturnsUpdatedCopiesWithoutMutatingTheOriginal(t *testing.T) {
+func TestRefreshReadCacheState_GivenPresenterSnapshots_WhenCachingCatalogFooterPopupAndReviewModel_ThenItReturnsUpdatedCopiesWithoutMutatingTheOriginal(t *testing.T) {
 	subject := refreshReadCacheState{enabled: true}
 	givenReviewModel := reviewSessionReadModel{active: true}
-	givenResolver := keybindingLabelResolver{}
+	givenCatalog := &keybindingCatalog{}
 	givenFooter := footerPresenter{modalEditorVisible: true}
 	givenPopup := actionsPopupPresenter{searchQuery: "reply"}
 
-	actual := subject.withReviewSessionReadModel(givenReviewModel).withKeybindingResolver(givenResolver).withFooterPresenter(givenFooter).withActionsPopupPresenter(givenPopup)
+	actual := subject.withReviewSessionReadModel(givenReviewModel).withKeybindingCatalog(givenCatalog).withFooterPresenter(givenFooter).withActionsPopupPresenter(givenPopup)
 
 	if !actual.reviewSessionReadModelSet {
 		t.Fatal("expected the review-session read model to be memoized")
 	}
-	if !actual.keybindingResolverSet {
-		t.Fatal("expected the keybinding resolver to be memoized")
+	if actual.keybindingCatalog != givenCatalog {
+		t.Fatal("expected the keybinding catalog to be memoized")
 	}
 	if !actual.footerPresenterSet {
 		t.Fatal("expected the footer presenter to be memoized")
@@ -96,8 +117,8 @@ func TestRefreshReadCacheState_GivenPresenterSnapshots_WhenCachingResolverFooter
 	if subject.reviewSessionReadModelSet {
 		t.Fatal("expected the original state to keep the review-session model unset")
 	}
-	if subject.keybindingResolverSet {
-		t.Fatal("expected the original state to keep the keybinding resolver unset")
+	if subject.keybindingCatalog != nil {
+		t.Fatal("expected the original state to keep the keybinding catalog unset")
 	}
 	if subject.footerPresenterSet {
 		t.Fatal("expected the original state to keep the footer presenter unset")

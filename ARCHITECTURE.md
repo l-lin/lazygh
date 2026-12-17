@@ -115,7 +115,9 @@ The render layer is mostly read-only now. Expensive document building and cache 
 
 `detailReadModel` now handles two browser diff surfaces. The normal `Changes` tab reads the pull-request diff cache. The optional commit-diff tab reads its own commit-diff cache, renders through the same review-diff document pipeline, and stays read-only.
 
-`refreshViews()` now runs with a short-lived read cache so footer and popup presenters, popup action lists, keybinding label resolution, and review-session read models are computed once per redraw instead of several times.
+`refreshViews()` uses a short-lived read cache for presenters, popup actions, the keybinding catalog, and review-session read models.
+
+`keybindingRuntimeState` keeps one catalog of resolved actions, labels, and base binding specifications per program. The program rebuilds it when `keybindingContext` changes or the user applies keymap overrides. `registeredKeybindingSpecs()` adds temporary motion and visual-mode bindings separately.
 Actions-popup filtered matches are derived from current popup state during update or read-side projections instead of being repaired in the post-update shell hook.
 
 The main read-only projection seams are:

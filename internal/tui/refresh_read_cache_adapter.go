@@ -34,12 +34,12 @@ func (program *Program) cacheReviewSessionReadModel(model reviewSessionReadModel
 	})
 }
 
-func (program *Program) cacheKeybindingLabelResolver(resolver keybindingLabelResolver) {
+func (program *Program) cacheKeybindingCatalog(catalog *keybindingCatalog) {
 	if program == nil || !program.refreshReadCache.enabled {
 		return
 	}
 	program.updateRefreshReadCache(func(state refreshReadCacheState) refreshReadCacheState {
-		return state.withKeybindingResolver(resolver)
+		return state.withKeybindingCatalog(catalog)
 	})
 }
 

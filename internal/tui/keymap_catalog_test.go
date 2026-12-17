@@ -75,7 +75,7 @@ func TestSharedKeybindingDefinitionFor_GivenMutualizedActions_WhenLookingThemUp_
 func TestKeybindingActions_GivenProgram_WhenListingActions_ThenViewFocusShortcutsStayFixedAndNonConfigurable(t *testing.T) {
 	subject := NewProgramWithModel(given_model())
 
-	actions := subject.keybindingActions()
+	actions := subject.buildKeybindingActions(subject.keybindingContext())
 	expected := map[keybindingActionID]bool{
 		{scope: keymapScopeMain, action: "focus_user_view"}:          false,
 		{scope: keymapScopeMain, action: "focus_pull_requests_view"}: false,
@@ -102,7 +102,7 @@ func TestKeybindingActions_GivenProgram_WhenListingActions_ThenLegacyViewScopesS
 		"detail":               {},
 		"help":                 {},
 	}
-	for _, action := range subject.keybindingActions() {
+	for _, action := range subject.buildKeybindingActions(subject.keybindingContext()) {
 		if _, ok := legacyScopes[action.id.scope]; ok {
 			t.Fatalf("expected action id scope %q to stay removed for %+v", action.id.scope, action.id)
 		}
@@ -119,7 +119,7 @@ func TestKeybindingActions_GivenProgram_WhenListingActions_ThenSideViewSwitchAli
 	subject := NewProgramWithModel(given_model())
 
 	actualConfigScopes := map[keybindingActionID]keybindingActionID{}
-	for _, action := range subject.keybindingActions() {
+	for _, action := range subject.buildKeybindingActions(subject.keybindingContext()) {
 		actualConfigScopes[action.id] = action.configID
 	}
 

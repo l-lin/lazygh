@@ -8,9 +8,7 @@ type refreshReadCacheState struct {
 	actionsPopupVisibleKnown  bool
 	reviewSessionReadModel    reviewSessionReadModel
 	reviewSessionReadModelSet bool
-	keybindingActions         []resolvedKeybindingAction
-	keybindingResolver        keybindingLabelResolver
-	keybindingResolverSet     bool
+	keybindingCatalog         *keybindingCatalog
 	footerPresenter           footerPresenter
 	footerPresenterSet        bool
 	actionsPopupPresenter     actionsPopupPresenter

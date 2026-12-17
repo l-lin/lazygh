@@ -25,22 +25,6 @@ const (
 
 var reviewPaneViewNames = []string{viewPullRequestsName, viewDetailName}
 
-func (program *Program) mainPaneViewNames() []string {
-	viewNames := []string{viewUserName, viewPullRequestsName}
-	if program.notificationsViewEnabled() {
-		viewNames = append(viewNames, viewNotificationsName)
-	}
-	return append(viewNames, viewDetailName)
-}
-
-func (program *Program) sidePaneViewNames() []string {
-	viewNames := []string{viewUserName, viewPullRequestsName}
-	if program.notificationsViewEnabled() {
-		viewNames = append(viewNames, viewNotificationsName)
-	}
-	return viewNames
-}
-
 var sharedKeybindingDefinitions = map[string]sharedKeybindingDefinition{
 	"toggle_help":                        sharedKeybindingDefinitionWithDefaultBindings(keymapScopeGlobal, "toggle_help"),
 	"open_search":                        sharedKeybindingDefinitionWithDefaultBindings(keymapScopeGlobal, "open_search"),
@@ -206,28 +190,35 @@ func closeKeybindingActionFor(scope string, viewNames []string, handler func(*go
 	return keybindingActionWithConfigID(keybindingActionFor(scope, "close", viewNames, handler, mustDefaultKeymapBindings(keymapScopeGlobal, "close")...), keymapScopeGlobal, "close")
 }
 
-func (program *Program) modalEditorSubmitKeybindingAction() keybindingAction {
-	action := modalEditorSubmitAction
-	if program.modalEditorVisible() {
-		action = program.overlayState.modalEditor.submitAction()
-	}
-	return configuredKeybindingActionFor(keymapScopeModalEditor, action, []string{viewModalEditorName}, program.submitModalEditor)
+// These inputs determine the available actions. Applying keymap overrides clears the catalog.
+type keybindingContext struct {
+	notifications bool
+	commandMode   bool
+	editorSubmit  string
+	multiline     bool
+	reviewMode    bool
+	removePasted  bool
+	resolveThread bool
 }
 
-func (program *Program) multilineModalEditorMovementKeybindingActions() []keybindingAction {
-	if !program.modalEditorVisible() || program.overlayState.modalEditor.isLineEditor() {
-		return nil
-	}
-
-	return []keybindingAction{
-		configuredKeybindingActionFor(keymapScopeModalEditor, "move_cursor_down", []string{viewModalEditorName}, program.moveModalEditorCursorDown),
-		configuredKeybindingActionFor(keymapScopeModalEditor, "move_cursor_up", []string{viewModalEditorName}, program.moveModalEditorCursorUp),
+func (program *Program) keybindingContext() keybindingContext {
+	return keybindingContext{
+		notifications: program.notificationsViewEnabled(),
+		commandMode:   program.commandModeActive(),
+		editorSubmit:  program.overlayState.modalEditor.submitAction(),
+		multiline:     program.overlayState.modalEditor.kind == modalEditorKindMultiline,
+		reviewMode:    program.reviewModeActive(),
+		removePasted:  program.canRemovePastedPullRequest(),
+		resolveThread: program.inlineCommentResolutionShortcutAvailable(),
 	}
 }
 
-func (program *Program) keybindingActions() []keybindingAction {
-	mainPaneViewNames := program.mainPaneViewNames()
-	sidePaneViewNames := program.sidePaneViewNames()
+func (program *Program) buildKeybindingActions(context keybindingContext) []keybindingAction {
+	sidePaneViewNames := []string{viewUserName, viewPullRequestsName}
+	if context.notifications {
+		sidePaneViewNames = append(sidePaneViewNames, viewNotificationsName)
+	}
+	mainPaneViewNames := append(sidePaneViewNames, viewDetailName)
 	actions := []keybindingAction{
 		configuredKeybindingActionFor(keymapScopeGlobal, "quit", []string{""}, program.quit),
 		keybindingActionWithBindingSlice(configuredKeybindingActionFor(keymapScopeGlobal, "next_side_view", []string{""}, program.nextSideView), keybindingBindingSliceFirst),
@@ -337,8 +328,8 @@ func (program *Program) keybindingActions() []keybindingAction {
 		sharedKeybindingActionFor(keymapScopeFolds, "open_all_folds", []string{viewDetailName}, program.openAllDetailFolds),
 		closeKeybindingActionFor(keymapScopeGlobal, []string{viewDetailName}, program.closeDetail),
 
-		program.searchSubmitKeybindingAction(),
-		program.searchCancelKeybindingAction(),
+		program.searchSubmitKeybindingAction(context.commandMode),
+		program.searchCancelKeybindingAction(context.commandMode),
 
 		sharedKeybindingActionFor(keymapScopeActionsPopup, "open_search", []string{viewActionsPopupName}, program.focusActionsPopupSearch),
 		sharedKeybindingActionFor(keymapScopeActionsPopup, "move_selection_down", []string{viewActionsPopupName}, program.moveActionsPopupSelectionDown),
@@ -364,7 +355,7 @@ func (program *Program) keybindingActions() []keybindingAction {
 		configuredKeybindingActionFor(keymapScopeActionsPopup, "submit_selected_picker", []string{viewActionsPopupSearchName}, program.submitSelectedActionsPopupAction),
 		configuredKeybindingActionFor(keymapScopeSearch, "cancel", []string{viewActionsPopupSearchName}, program.closeActionsPopup),
 
-		program.modalEditorSubmitKeybindingAction(),
+		configuredKeybindingActionFor(keymapScopeModalEditor, context.editorSubmit, []string{viewModalEditorName}, program.submitModalEditor),
 		configuredKeybindingActionFor(keymapScopeModalEditor, "open_external_editor", []string{viewModalEditorName}, program.openModalEditorInExternalEditor),
 		configuredKeybindingActionFor(keymapScopeModalEditor, "cancel", []string{viewModalEditorName}, program.closeModalEditor),
 
@@ -409,7 +400,7 @@ func (program *Program) keybindingActions() []keybindingAction {
 		sharedKeybindingActionFor(keymapScopeGlobal, "full_page_up", []string{viewHelpName}, program.fullPageHelpUp),
 		closeKeybindingActionFor(keymapScopeGlobal, []string{viewHelpName}, program.closeHelp),
 	}
-	if program.notificationsViewEnabled() {
+	if context.notifications {
 		actions = append(actions,
 			fixedKeybindingActionFor(keymapScopeMain, "focus_notifications_view", mainPaneViewNames, program.focusNotificationsView, "3"),
 			sharedKeybindingActionFor(keymapScopeNotifications, "open_detail", []string{viewNotificationsName}, program.openDetail),
@@ -420,16 +411,19 @@ func (program *Program) keybindingActions() []keybindingAction {
 			sharedKeybindingActionFor(keymapScopeNotifications, "previous_search_match", []string{viewNotificationsName}, program.previousNotificationsSearchMatch),
 		)
 	}
-	if movementActions := program.multilineModalEditorMovementKeybindingActions(); len(movementActions) > 0 {
-		actions = append(actions, movementActions...)
+	if context.multiline {
+		actions = append(actions,
+			configuredKeybindingActionFor(keymapScopeModalEditor, "move_cursor_down", []string{viewModalEditorName}, program.moveModalEditorCursorDown),
+			configuredKeybindingActionFor(keymapScopeModalEditor, "move_cursor_up", []string{viewModalEditorName}, program.moveModalEditorCursorUp),
+		)
 	}
-	if program.reviewModeActive() {
+	if context.reviewMode {
 		actions = append(actions, configuredKeybindingActionFor(keymapScopeReview, "copy_file_path", []string{viewPullRequestsName}, program.copyReviewFilePath))
 	}
-	if program.canRemovePastedPullRequest() {
+	if context.removePasted {
 		actions = append(actions, configuredKeybindingActionFor(keymapScopePullRequests, "remove_pasted_pull_request", []string{viewPullRequestsName}, program.removePastedPullRequestShortcut))
 	}
-	if program.inlineCommentResolutionShortcutAvailable() {
+	if context.resolveThread {
 		actions = append(actions, configuredKeybindingActionFor(keymapScopePullRequests, "toggle_inline_comment_resolution", []string{viewDetailName}, program.toggleInlineCommentResolutionShortcut))
 	}
 	return actions

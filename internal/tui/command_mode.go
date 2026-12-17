@@ -24,15 +24,15 @@ func (program *Program) cancelCommand(gui *gocui.Gui, _ *gocui.View) error {
 	return program.dispatch(gui, MsgCancelCommand{})
 }
 
-func (program *Program) searchSubmitKeybindingAction() keybindingAction {
-	if program.commandModeActive() {
+func (program *Program) searchSubmitKeybindingAction(commandMode bool) keybindingAction {
+	if commandMode {
 		return fixedKeybindingActionFor(keymapScopeSearch, "submit_command", []string{viewSearchName}, program.submitCommand, "enter", "ctrl+j")
 	}
 	return configuredKeybindingActionFor(keymapScopeSearch, "submit", []string{viewSearchName}, program.submitSearch)
 }
 
-func (program *Program) searchCancelKeybindingAction() keybindingAction {
-	if program.commandModeActive() {
+func (program *Program) searchCancelKeybindingAction(commandMode bool) keybindingAction {
+	if commandMode {
 		return fixedKeybindingActionFor(keymapScopeSearch, "cancel_command", []string{viewSearchName}, program.cancelCommand, "esc")
 	}
 	return configuredKeybindingActionFor(keymapScopeSearch, "cancel", []string{viewSearchName}, program.cancelSearch)

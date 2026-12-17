@@ -189,7 +189,10 @@ func keybindingHandlerID(handler func(*gocui.Gui, *gocui.View) error) string {
 }
 
 func (program *Program) keybindingSpecs() []keybindingSpec {
-	actions := program.resolvedKeybindingActions()
+	return program.currentKeybindingCatalog().specs
+}
+
+func (program *Program) buildKeybindingSpecs(actions []resolvedKeybindingAction) []keybindingSpec {
 	dispatches := map[keybindingTarget]*keybindingDispatchEntry{}
 	orderedTargets := make([]keybindingTarget, 0)
 
@@ -264,12 +267,42 @@ func (program *Program) dispatchingKeybindingHandler(viewName string, _ any, ent
 	}
 }
 
-func (program *Program) resolvedKeybindingActions() []resolvedKeybindingAction {
-	if actions := program.refreshReadCache.keybindingActions; actions != nil {
-		return actions
+type keybindingCatalog struct {
+	context keybindingContext
+	actions []resolvedKeybindingAction
+	labels  keybindingLabelResolver
+	specs   []keybindingSpec
+}
+
+func (program *Program) currentKeybindingCatalog() *keybindingCatalog {
+	if catalog := program.refreshReadCache.keybindingCatalog; catalog != nil {
+		return catalog
 	}
 
-	defaults := program.keybindingActions()
+	context := program.keybindingContext()
+	catalog := program.keybindingRuntime.catalog
+	if catalog == nil || catalog.context != context {
+		actions := program.resolveKeybindingActions(program.buildKeybindingActions(context))
+		catalog = &keybindingCatalog{
+			context: context,
+			actions: actions,
+			labels:  newKeybindingLabelResolver(actions),
+			specs:   program.buildKeybindingSpecs(actions),
+		}
+		program.updateKeybindingRuntime(func(state keybindingRuntimeState) keybindingRuntimeState {
+			state.catalog = catalog
+			return state
+		})
+	}
+	program.cacheKeybindingCatalog(catalog)
+	return catalog
+}
+
+func (program *Program) resolvedKeybindingActions() []resolvedKeybindingAction {
+	return program.currentKeybindingCatalog().actions
+}
+
+func (program *Program) resolveKeybindingActions(defaults []keybindingAction) []resolvedKeybindingAction {
 	resolved := make([]resolvedKeybindingAction, 0, len(defaults))
 	for _, action := range defaults {
 		bindings := action.selectBindings(action.defaultBindings)
@@ -287,12 +320,6 @@ func (program *Program) resolvedKeybindingActions() []resolvedKeybindingAction {
 		resolved[index].overridden = false
 	}
 
-	if program.refreshReadCache.enabled {
-		program.updateRefreshReadCache(func(state refreshReadCacheState) refreshReadCacheState {
-			state.keybindingActions = resolved
-			return state
-		})
-	}
 	return resolved
 }
 
