@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/l-lin/lazygh/internal/githubcli"
 )
 
@@ -110,9 +111,9 @@ func TestBrowserDetailReadModel_GivenSubmittedReviewBody_WhenRenderingConversati
 		collapsedSectionStates: map[string]bool{},
 	}
 
-	actual := subject.renderConversationsTab()
+	actual := ansi.Strip(subject.renderConversationsTab())
 
-	for _, expected := range []string{iconReviewComment, " reviewer-one commented", "Rendered review body", "2026-06-15 06:54 UTC"} {
+	for _, expected := range []string{iconReviewComment, " reviewer-one Commented", "Rendered review body", "2026-06-15 06:54 UTC"} {
 		if !strings.Contains(actual, expected) {
 			t.Fatalf("expected the comments tab to contain %q, actual %q", expected, actual)
 		}

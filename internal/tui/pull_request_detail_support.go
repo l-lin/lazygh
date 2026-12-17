@@ -277,17 +277,24 @@ func visibleActivityReview(review githubdomain.PullRequestReview) bool {
 
 func reviewActivityTitle(review githubdomain.PullRequestReview) (icon, title string) {
 	author := firstNonEmpty(pullRequestReviewAuthorLogin(review.Author), "Unknown reviewer")
+	header := func(symbol, label, foreground, background string) (string, string) {
+		// Some themes use the same color for the status and its background.
+		if foregroundContrastRatio(foreground, background) < 3 {
+			background = theme.PendingBackgroundHex
+		}
+		return styleText(symbol, foregroundColorEscape(foreground)), author + " " + renderRoundedPill(label, foreground, background)
+	}
 	switch strings.ToUpper(strings.TrimSpace(review.State)) {
 	case "APPROVED":
-		return styleText(iconReviewApprove, foregroundColorEscape(theme.SuccessHex)), author + " approved"
+		return header(iconReviewApprove, "Approved", theme.SuccessHex, theme.SuccessBackgroundHex)
 	case "CHANGES_REQUESTED":
-		return styleText(iconRequestChanges, foregroundColorEscape(theme.FailureHex)), author + " requested changes"
+		return header(iconRequestChanges, "Changes requested", theme.FailureHex, theme.FailureBackgroundHex)
 	case "DISMISSED":
-		return styleText(iconReviewDismissed, foregroundColorEscape(theme.MutedHex)), author + "'s review (dismissed)"
+		return header(iconReviewDismissed, "Dismissed", theme.MutedHex, theme.PendingBackgroundHex)
 	case "COMMENTED":
-		return iconReviewComment, author + " commented"
+		return header(iconReviewComment, "Commented", theme.CommentAuthorBadgeHex, theme.CommentAuthorBadgeBackgroundHex)
 	default:
-		return iconReview, author + " reviewed"
+		return header(iconReview, "Reviewed", theme.ActiveTextHex, theme.PendingBackgroundHex)
 	}
 }
 

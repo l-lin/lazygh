@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	gh "github.com/l-lin/lazygh/internal/github"
 	"github.com/l-lin/lazygh/internal/githubcli"
+	"github.com/l-lin/lazygh/internal/theme"
 )
 
 func TestCommentTimeline_GivenMixedActivity_WhenRendering_ThenLatestReplySetsThreadPosition(t *testing.T) {
@@ -39,7 +40,7 @@ func TestCommentTimeline_GivenReviewsWithoutText_WhenRendering_ThenOnlySubmitted
 		{State: "PENDING", Body: "draft"},
 	}}}
 	actual := model.conversationSections()
-	expected := []string{iconReviewApprove + " alex approved", iconReviewDismissed + " alex's review (dismissed)", iconRequestChanges + " alex requested changes"}
+	expected := []string{iconReviewApprove + " alex Approved", iconReviewDismissed + " alex Dismissed", iconRequestChanges + " alex Changes requested"}
 	if len(actual) != len(expected) || pullRequestDetailActivityCount(model.detail) != len(expected) {
 		t.Fatalf("unexpected reviews: %+v", actual)
 	}
@@ -50,6 +51,35 @@ func TestCommentTimeline_GivenReviewsWithoutText_WhenRendering_ThenOnlySubmitted
 		if row.body != "" || row.review == nil || !strings.Contains(ansi.Strip(row.header), expected[i]) || strings.Contains(row.header, browserDetailExpandedChevron) {
 			t.Errorf("expected compact %q, actual %+v", expected[i], row)
 		}
+	}
+}
+
+func TestReviewActivityTitle_GivenReviewState_WhenRendering_ThenIconAndPillUseStateColors(t *testing.T) {
+	for _, tc := range []struct{ state, icon, label, foreground, background string }{
+		{"APPROVED", iconReviewApprove, "Approved", theme.SuccessHex, theme.SuccessBackgroundHex},
+		{"CHANGES_REQUESTED", iconRequestChanges, "Changes requested", theme.FailureHex, theme.FailureBackgroundHex},
+		{"DISMISSED", iconReviewDismissed, "Dismissed", theme.MutedHex, theme.PendingBackgroundHex},
+		{"COMMENTED", iconReviewComment, "Commented", theme.CommentAuthorBadgeHex, theme.CommentAuthorBadgeBackgroundHex},
+		{"OTHER", iconReview, "Reviewed", theme.ActiveTextHex, theme.PendingBackgroundHex},
+	} {
+		icon, title := reviewActivityTitle(gh.PullRequestReview{State: tc.state, Author: &gh.PullRequestCommentAuthor{Login: "alex"}})
+		actual := icon + " " + title
+		expected := styleText(tc.icon, foregroundColorEscape(tc.foreground)) + " alex " + renderRoundedPill(tc.label, tc.foreground, tc.background)
+		if actual != expected {
+			t.Errorf("%s: expected %q, actual %q", tc.state, expected, actual)
+		}
+	}
+}
+
+func TestReviewActivityTitle_GivenMatchingSuccessColors_WhenRendering_ThenPillUsesNeutralBackground(t *testing.T) {
+	original := theme.SuccessBackgroundHex
+	t.Cleanup(func() { theme.SuccessBackgroundHex = original })
+	theme.SuccessBackgroundHex = theme.SuccessHex
+
+	_, actual := reviewActivityTitle(gh.PullRequestReview{State: "APPROVED"})
+	expected := renderRoundedPill("Approved", theme.SuccessHex, theme.PendingBackgroundHex)
+	if !strings.HasSuffix(actual, expected) {
+		t.Fatalf("expected pill %q, actual %q", expected, actual)
 	}
 }
 
