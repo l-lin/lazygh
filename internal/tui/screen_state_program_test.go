@@ -24,7 +24,7 @@ func TestScreenStateShell_GivenBrowserModeProgram_WhenHandlingNumberAndTabBindin
 	then_currentPanelViewIs(t, gui, sidePanelViewTwo)
 	then_screenFocusIs(t, subject.screenState(), ActivePanelSide, sidePanelViewTwo, FocusPullRequestsView)
 
-	then_noError(t, given_handlerForScreenStateBinding(t, subject, panelViewName(sidePanelViewTwo), ']')(gui, nil))
+	then_noError(t, given_handlerForScreenStateBinding(t, subject, panelViewName(sidePanelViewTwo), gocui.KeyTab)(gui, nil))
 	then_viewTabLabelIs(t, subject.screenState(), sidePanelViewTwo, "Requested")
 
 	then_noError(t, given_handlerForScreenStateBinding(t, subject, panelViewName(sidePanelViewTwo), '0')(gui, nil))

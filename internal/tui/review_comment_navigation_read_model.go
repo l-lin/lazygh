@@ -45,20 +45,6 @@ func (model reviewCommentNavigationReadModel) target(direction reviewNavigationD
 	}
 
 	currentFileTreeRow, currentRenderedLine := model.currentPosition()
-	if direction > 0 {
-		for _, location := range locations {
-			if location.fileTreeRow > currentFileTreeRow || (location.fileTreeRow == currentFileTreeRow && location.renderedLine > currentRenderedLine) {
-				return location, true
-			}
-		}
-		return reviewCommentLocation{}, false
-	}
-
-	for index := len(locations) - 1; index >= 0; index-- {
-		location := locations[index]
-		if location.fileTreeRow < currentFileTreeRow || (location.fileTreeRow == currentFileTreeRow && location.renderedLine < currentRenderedLine) {
-			return location, true
-		}
-	}
-	return reviewCommentLocation{}, false
+	current := reviewCommentLocation{fileTreeRow: currentFileTreeRow, renderedLine: currentRenderedLine}
+	return nearestTarget(locations, current, direction, reviewCommentLocation.before)
 }

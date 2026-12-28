@@ -17,6 +17,29 @@ func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) {
 	}
 }
 
+// applyCommentNavigationOutsideReview runs comment navigation on a detail tab
+// outside review mode. resolveTarget computes the target line from the
+// selected pull request summary. It returns a focus command or no commands.
+func (program *Program) applyCommentNavigationOutsideReview(tab DetailTab, message MsgMoveReviewComment, resolveTarget func(summary any) (int, bool)) []Cmd {
+	if program.model == nil || program.model.Focus() != FocusDetailView {
+		return nil
+	}
+	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != tab {
+		return nil
+	}
+	summary, ok := program.selectedPullRequestSummaryForDetail()
+	if !ok {
+		return nil
+	}
+	target, ok := resolveTarget(summary)
+	if !ok {
+		return nil // silent no-op at the ends
+	}
+
+	program.clearDetailPendingPrefix()
+	return []Cmd{focusReviewCommentCmd{RenderedLine: target}}
+}
+
 func (program *Program) applyMoveReviewComment(message MsgMoveReviewComment) []Cmd {
 	if !program.reviewModeActive() {
 		if program.detailState.activeTab == ChangesDetailTab {

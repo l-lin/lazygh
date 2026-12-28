@@ -5,7 +5,7 @@ import (
 )
 
 // browserConversationSectionIsCommentTarget reports whether a conversation
-// section counts as a comment for ]c / [c navigation.
+// section counts as a comment for comment navigation.
 // Commits and reviews without a body are not comments.
 func browserConversationSectionIsCommentTarget(section browserDetailSection) bool {
 	if section.commit != nil {
@@ -29,57 +29,40 @@ func browserConversationSectionMatchesCommentNavigationFilter(section browserDet
 }
 
 // browserConversationCommentNavigationTarget returns the header focus line of
-// the next (direction > 0) or previous (direction < 0) comment section
-// relative to currentLine. It reports false when no such section exists.
+// the next (reviewNavigationForward) or previous (reviewNavigationBackward)
+// comment section relative to currentLine. It reports false when no such
+// section exists.
 func browserConversationCommentNavigationTarget(document browserConversationDocument, currentLine int, direction reviewNavigationDirection, filter reviewCommentNavigationFilter) (int, bool) {
-	target, found := -1, false
-	for index := range document.sections {
-		if !browserConversationSectionMatchesCommentNavigationFilter(document.sections[index], filter) {
+	headers := make([]browserConversationSectionHeaderLines, 0, len(document.sections))
+	for index, section := range document.sections {
+		if !browserConversationSectionMatchesCommentNavigationFilter(section, filter) {
 			continue
 		}
-		header := document.sectionHeaderLines[index]
-		if direction > 0 {
-			// Sections are ordered top to bottom; the first match wins.
-			if header.headerLine > currentLine {
-				return header.headerFocusLine, true
-			}
-			continue
-		}
-		// Backward: keep the last match so the scan ends on the nearest
-		// comment section above the cursor.
-		if header.headerLine < currentLine {
-			target, found = header.headerFocusLine, true
-		}
+		headers = append(headers, document.sectionHeaderLines[index])
 	}
-	return target, found
+
+	// Compare on headerLine; the cursor may sit inside a multi-line header.
+	target, found := nearestTarget(headers, browserConversationSectionHeaderLines{headerLine: currentLine}, direction,
+		func(target, current browserConversationSectionHeaderLines) bool {
+			return target.headerLine < current.headerLine
+		})
+	if !found {
+		return 0, false
+	}
+	return target.headerFocusLine, true
 }
 
 // applyConversationCommentNavigation jumps between comment sections in the
 // Activities tab outside review mode. It returns a focus command or no commands.
 func (program *Program) applyConversationCommentNavigation(message MsgMoveReviewComment) []Cmd {
-	if program.model == nil || program.model.Focus() != FocusDetailView {
-		return nil
-	}
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != CommentsDetailTab {
-		return nil
-	}
-	summary, ok := program.selectedPullRequestSummaryForDetail()
-	if !ok {
-		return nil
-	}
-	result, ok := program.pullRequestDetailForSummary(summary)
-	if !ok || result.err != nil {
-		return nil
-	}
-
-	width := maxInt(program.currentDetailDocument(nil).width, 1)
-	document := program.currentPullRequestConversationDocument(summary, result.detail, width)
-	currentLine := program.detailState.viewState.cursor.line
-	target, ok := browserConversationCommentNavigationTarget(document, currentLine, message.Direction, message.Filter)
-	if !ok {
-		return nil // silent no-op at the ends
-	}
-
-	program.clearDetailPendingPrefix()
-	return []Cmd{focusReviewCommentCmd{RenderedLine: target}}
+	return program.applyCommentNavigationOutsideReview(CommentsDetailTab, message, func(summary any) (int, bool) {
+		result, ok := program.pullRequestDetailForSummary(summary)
+		if !ok || result.err != nil {
+			return 0, false
+		}
+		width := maxInt(program.currentDetailDocument(nil).width, 1)
+		document := program.currentPullRequestConversationDocument(summary, result.detail, width)
+		currentLine := program.detailState.viewState.cursor.line
+		return browserConversationCommentNavigationTarget(document, currentLine, message.Direction, message.Filter)
+	})
 }

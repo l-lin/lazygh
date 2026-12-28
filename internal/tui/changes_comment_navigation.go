@@ -1,28 +1,17 @@
 package tui
 
 // changesCommentNavigationTarget returns the rendered row of the next
-// (direction > 0) or previous (direction < 0) comment thread header relative
-// to currentRenderedLine. It reports false when no such header exists.
+// (reviewNavigationForward) or previous (reviewNavigationBackward) comment
+// thread header relative to currentRenderedLine. It reports false when no such
+// header exists.
 func changesCommentNavigationTarget(renderedRows []reviewDiffRenderedRow, currentRenderedLine int, direction reviewNavigationDirection, filter reviewCommentNavigationFilter) (int, bool) {
-	target, found := -1, false
+	headerLines := make([]int, 0, len(renderedRows))
 	for renderedLine, row := range renderedRows {
-		if !reviewDiffRenderedRowMatchesCommentNavigationFilter(row, filter) {
-			continue
-		}
-		if direction > 0 {
-			// Rows run top to bottom; the first match wins.
-			if renderedLine > currentRenderedLine {
-				return renderedLine, true
-			}
-			continue
-		}
-		// Backward: keep the last match so the scan ends on the nearest
-		// thread header above the cursor.
-		if renderedLine < currentRenderedLine {
-			target, found = renderedLine, true
+		if reviewDiffRenderedRowMatchesCommentNavigationFilter(row, filter) {
+			headerLines = append(headerLines, renderedLine)
 		}
 	}
-	return target, found
+	return nearestTarget(headerLines, currentRenderedLine, direction, intBefore)
 }
 
 // commentNavigationTarget resolves the navigation target for the rendered
@@ -46,26 +35,11 @@ func (model browserChangesReadModel) currentRenderedLine() int {
 // applyChangesCommentNavigation jumps between comment threads in the Changes
 // tab outside review mode. It returns a focus command or no commands.
 func (program *Program) applyChangesCommentNavigation(message MsgMoveReviewComment) []Cmd {
-	if program.model == nil || program.model.Focus() != FocusDetailView {
-		return nil
-	}
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != ChangesDetailTab {
-		return nil
-	}
-	summary, ok := program.selectedPullRequestSummaryForDetail()
-	if !ok {
-		return nil
-	}
-	model, ok := program.currentBrowserChangesReadModel(summary, program.currentDetailDocument(nil))
-	if !ok {
-		return nil
-	}
-
-	target, ok := model.commentNavigationTarget(message.Direction, message.Filter)
-	if !ok {
-		return nil // silent no-op at the ends
-	}
-
-	program.clearDetailPendingPrefix()
-	return []Cmd{focusReviewCommentCmd{RenderedLine: target}}
+	return program.applyCommentNavigationOutsideReview(ChangesDetailTab, message, func(summary any) (int, bool) {
+		model, ok := program.currentBrowserChangesReadModel(summary, program.currentDetailDocument(nil))
+		if !ok {
+			return 0, false
+		}
+		return model.commentNavigationTarget(message.Direction, message.Filter)
+	})
 }

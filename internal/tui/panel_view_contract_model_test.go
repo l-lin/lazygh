@@ -41,7 +41,7 @@ func TestPanelViewContracts_GivenBrowserModeModel_WhenCyclingTheSidePanel_ThenVi
 	then_modelFocusesPanelViewNumber(t, subject, sidePanelViewThree)
 }
 
-func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingSideViewKeys_ThenHAndShiftTabMoveLeftWhileLAndTabMoveRight(t *testing.T) {
+func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingSideViewKeys_ThenHMovesLeftAndLMovesRight(t *testing.T) {
 	subject := NewProgramWithModel(given_model())
 	subject.ApplyDisplayConfig(appconfig.DisplayConfig{NotificationsView: true})
 	gui := given_headlessGui(t)
@@ -51,16 +51,16 @@ func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingSideViewKeys_The
 	then_noError(t, subject.layout(gui))
 	then_currentPanelViewIs(t, gui, sidePanelViewOne)
 
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewOne), 'l')(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), "", 'l')(gui, nil))
 	then_currentPanelViewIs(t, gui, sidePanelViewTwo)
 
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), "", gocui.KeyTab)(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), "", 'l')(gui, nil))
 	then_currentPanelViewIs(t, gui, sidePanelViewThree)
 
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewThree), 'h')(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), "", 'h')(gui, nil))
 	then_currentPanelViewIs(t, gui, sidePanelViewTwo)
 
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), "", gocui.KeyBacktab)(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), "", 'h')(gui, nil))
 	then_currentPanelViewIs(t, gui, sidePanelViewOne)
 }
 
@@ -87,7 +87,7 @@ func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingNumberShortcuts_
 	then_currentPanelViewIs(t, gui, sidePanelViewThree)
 }
 
-func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingBrackets_ThenOnlyTabbedViewsUseThemForTheirLocalTabs(t *testing.T) {
+func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingTabKeys_ThenOnlyTabbedViewsUseThemForTheirLocalTabs(t *testing.T) {
 	subject := NewProgramWithModel(given_panelViewContractBrowserModel())
 	subject.ApplyDisplayConfig(appconfig.DisplayConfig{NotificationsView: true})
 	gui := given_headlessGui(t)
@@ -95,23 +95,23 @@ func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingBrackets_ThenOnl
 	subject.configureGUI(gui)
 
 	then_noError(t, subject.layout(gui))
-	then_bindingDoesNotExist(t, subject.keybindingSpecs(), panelViewName(sidePanelViewOne), '[')
-	then_bindingDoesNotExist(t, subject.keybindingSpecs(), panelViewName(sidePanelViewThree), ']')
+	then_bindingDoesNotExist(t, subject.keybindingSpecs(), panelViewName(sidePanelViewOne), gocui.KeyTab)
+	then_bindingDoesNotExist(t, subject.keybindingSpecs(), panelViewName(sidePanelViewThree), gocui.KeyTab)
 
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewTwo), ']')(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewTwo), gocui.KeyTab)(gui, nil))
 	then_currentPanelViewIs(t, gui, sidePanelViewTwo)
 	if actual := subject.model.ActivePullRequestTab(); actual != RequestedPullRequestsTab {
 		t.Fatalf("expected view 2 to switch to tab %v, actual %v", RequestedPullRequestsTab, actual)
 	}
 
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewTwo), '[')(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewTwo), gocui.KeyBacktab)(gui, nil))
 	if actual := subject.model.ActivePullRequestTab(); actual != MyPullRequestsTab {
 		t.Fatalf("expected view 2 to switch back to tab %v, actual %v", MyPullRequestsTab, actual)
 	}
 
 	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(sidePanelViewTwo), '0')(gui, nil))
 	then_currentPanelViewIs(t, gui, mainPanelViewZero)
-	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(mainPanelViewZero), ']')(gui, nil))
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(mainPanelViewZero), gocui.KeyTab)(gui, nil))
 	then_currentPanelViewIs(t, gui, mainPanelViewZero)
 	if actual := subject.detailState.activeTab; actual != CommentsDetailTab {
 		t.Fatalf("expected view 0 to switch to tab %v, actual %v", CommentsDetailTab, actual)
