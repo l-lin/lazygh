@@ -15,7 +15,6 @@
 - Use TDD. Add or update a failing test before implementation.
 - Keep test names in BDD form: `TestX_GivenY_WhenZ_ThenW`.
 - After each completed todo or phase, run `mise run format`, `mise run test`, and `mise run build`, unless the task is planning-only or the user says otherwise.
-- After each completed todo or phase, update the referenced todo file, update `.sandbox/TODO.md`, and make a conventional commit, unless the task is planning-only or the user says otherwise.
 - Before promising `.sandbox` updates are part of a commit, run `git check-ignore -v` on the touched files. If they are ignored, tell the user immediately that those updates are local-only unless explicitly force-added or moved.
 - Scope work to the active todo, plan, and latest user clarification. Do not apply older MVP assumptions when newer project plans supersede them.
 - Treat view `0` as a read-only detail pane.
