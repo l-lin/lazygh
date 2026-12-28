@@ -156,6 +156,9 @@ func (presenter helpPresenter) localHelpEntries() []helpEntry {
 			if presenter.inlineCommentResolutionHelpLabel != "" {
 				entries = append(entries, inlineCommentResolutionHelpEntry(presenter.keyResolver, presenter.inlineCommentResolutionHelpLabel))
 			}
+			if presenter.actionContext.ActiveDetailTab == CommentsDetailTab {
+				entries = append(entries, helpEntry{Key: presenter.reviewCommentMotionHelpKeys(), Description: "Previous/next comment"})
+			}
 			entries = append(entries,
 				helpEntry{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse section"},
 				helpEntry{Key: presenter.bulkFoldHelpKeys(), Description: "Close/open all folds"},

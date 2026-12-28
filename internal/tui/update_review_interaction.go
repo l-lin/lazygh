@@ -19,7 +19,7 @@ func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) {
 
 func (program *Program) applyMoveReviewComment(message MsgMoveReviewComment) []Cmd {
 	if !program.reviewModeActive() {
-		return nil
+		return program.applyConversationCommentNavigation(message)
 	}
 
 	target, ok := program.currentReviewCommentNavigationReadModel().target(message.Direction, message.Filter)

@@ -43,6 +43,22 @@ func TestHelpPresenter_GivenPullRequestChangesDetailContextWithInlineReplyAvaila
 	then_helpEntriesContainKey(t, actual, "Reply to inline comment", "r")
 }
 
+func TestHelpPresenter_GivenActivitiesDetailContext_WhenListingLocalHelpEntries_ThenItShowsTheCommentMotionEntry(t *testing.T) {
+	subject := helpPresenter{
+		actionContext: ActionContext{
+			Mode:            ScreenModeBrowser,
+			ActiveView:      ViewState{Focus: FocusDetailView},
+			MainView:        MainViewResolver{ContentKind: MainContentKindPullRequestDetail},
+			ActiveDetailTab: CommentsDetailTab,
+		},
+		keyResolver: newKeybindingLabelResolver(nil),
+	}
+
+	actual := subject.localHelpEntries()
+
+	then_helpEntriesContainKey(t, actual, "Previous/next comment", "[c/]c")
+}
+
 func given_resolvedKeybindingAction(scope string, action string, label string) resolvedKeybindingAction {
 	return resolvedKeybindingAction{
 		action: keybindingAction{id: keybindingActionID{scope: scope, action: action}},

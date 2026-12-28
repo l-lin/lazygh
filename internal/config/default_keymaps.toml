@@ -1,7 +1,7 @@
 [keymaps.global]
 quit = "ctrl+c"
-next_side_view = ["tab", "l"]
-previous_side_view = ["shift+tab", "h"]
+next_side_view = ["l"]
+previous_side_view = ["h"]
 toggle_help = "?"
 open_search = "/"
 command_mode = ":"
@@ -15,8 +15,8 @@ grow_focused_pane = "+"
 shrink_focused_pane = "-"
 open_actions_popup = "a"
 refresh = "alt+r"
-previous_tab = "["
-next_tab = "]"
+previous_tab = "shift+tab"
+next_tab = "tab"
 close = ["esc", "q"]
 
 [keymaps.selection]

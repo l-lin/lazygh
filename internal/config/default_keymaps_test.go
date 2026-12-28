@@ -10,8 +10,8 @@ func TestDefaultKeymaps_GivenEmbeddedDefaults_WhenLoading_ThenItIncludesTheShare
 
 	expected := KeymapOverrides{
 		"global": {
-			"next_side_view":     {"tab", "l"},
-			"previous_side_view": {"shift+tab", "h"},
+			"next_side_view":     {"l"},
+			"previous_side_view": {"h"},
 			"refresh":            {"alt+r"},
 			"command_mode":       {":"},
 		},
