@@ -19,6 +19,9 @@ func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) {
 
 func (program *Program) applyMoveReviewComment(message MsgMoveReviewComment) []Cmd {
 	if !program.reviewModeActive() {
+		if program.detailState.activeTab == ChangesDetailTab {
+			return program.applyChangesCommentNavigation(message)
+		}
 		return program.applyConversationCommentNavigation(message)
 	}
 

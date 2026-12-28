@@ -156,7 +156,7 @@ func (presenter helpPresenter) localHelpEntries() []helpEntry {
 			if presenter.inlineCommentResolutionHelpLabel != "" {
 				entries = append(entries, inlineCommentResolutionHelpEntry(presenter.keyResolver, presenter.inlineCommentResolutionHelpLabel))
 			}
-			if presenter.actionContext.ActiveDetailTab == CommentsDetailTab {
+			if presenter.showsCommentMotionHelp() {
 				entries = append(entries, helpEntry{Key: presenter.reviewCommentMotionHelpKeys(), Description: "Previous/next comment"})
 			}
 			entries = append(entries,
@@ -292,6 +292,17 @@ func (presenter helpPresenter) helpKeysOrFallback(fallback string, actionIDs ...
 
 func (presenter helpPresenter) showsPullRequestDetailTabs() bool {
 	return presenter.actionContext.Mode == ScreenModeBrowser && presenter.actionContext.MainView.ContentKind == MainContentKindPullRequestDetail
+}
+
+// showsCommentMotionHelp reports whether the comment motion keys move the
+// detail cursor on the active tab.
+func (presenter helpPresenter) showsCommentMotionHelp() bool {
+	switch presenter.actionContext.ActiveDetailTab {
+	case CommentsDetailTab, ChangesDetailTab:
+		return true
+	default:
+		return false
+	}
 }
 
 func (presenter helpPresenter) browserChangesInlineCommentShortcutActive() bool {
