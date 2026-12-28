@@ -440,6 +440,54 @@ func TestHelpPopup_GivenReviewFocusAndConfiguredReviewMotionOverrides_WhenToggli
 	then_helpEntryUsesKey(t, actualBuffer, "Previous/next unresolved comment", "gH/gL")
 }
 
+func TestHelpPopup_GivenNoKeymapOverrides_WhenTogglingHelpOnPullRequestsFocus_ThenTabEntriesShowTheDefaultKeys(t *testing.T) {
+	model := given_model()
+	model.FocusPullRequestsView()
+	subject := NewProgramWithModel(model)
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+
+	actualErr := subject.layout(gui)
+	then_noError(t, actualErr)
+	actualErr = subject.toggleHelp(gui, nil)
+	then_noError(t, actualErr)
+
+	helpView, actualErr := gui.View(viewHelpName)
+	then_noError(t, actualErr)
+	then_helpEntryUsesKey(t, helpView.Buffer(), "Previous tab", "Shift+Tab")
+	then_helpEntryUsesKey(t, helpView.Buffer(), "Next tab", "Tab")
+}
+
+func TestHelpPopup_GivenNoKeymapOverrides_WhenTogglingHelp_ThenGlobalEntriesShowTheDefaultSideViewKeys(t *testing.T) {
+	model := given_model()
+	subject := NewProgramWithModel(model)
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+
+	actualErr := subject.layout(gui)
+	then_noError(t, actualErr)
+	actualErr = subject.toggleHelp(gui, nil)
+	then_noError(t, actualErr)
+
+	helpView, actualErr := gui.View(viewHelpName)
+	then_noError(t, actualErr)
+	globalSection := given_helpGlobalSection(t, helpView.Buffer())
+	then_helpEntryUsesKey(t, globalSection, "Switch side view", "l")
+	then_helpEntryUsesKey(t, globalSection, "Switch side view backwards", "h")
+}
+
+func given_helpGlobalSection(t *testing.T, buffer string) string {
+	t.Helper()
+
+	_, section, found := strings.Cut(buffer, "Global")
+	if !found {
+		t.Fatalf("expected a Global section in %q", buffer)
+	}
+	return section
+}
+
 func then_helpEntryUsesKey(t *testing.T, buffer string, description string, expectedKey string) {
 	t.Helper()
 

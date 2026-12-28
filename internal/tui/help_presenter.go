@@ -290,7 +290,7 @@ func (presenter helpPresenter) viewSize(maxX int, maxY int) (int, int) {
 }
 
 func (presenter helpPresenter) helpKeysOrFallback(fallback string, actionIDs ...keybindingActionID) string {
-	return presenter.keyResolver.helpKeysOrFallback(fallback, actionIDs...)
+	return presenter.keyResolver.resolvedKeysOrFallback(fallback, actionIDs...)
 }
 
 func (presenter helpPresenter) showsPullRequestDetailTabs() bool {
