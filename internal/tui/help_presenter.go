@@ -157,7 +157,10 @@ func (presenter helpPresenter) localHelpEntries() []helpEntry {
 				entries = append(entries, inlineCommentResolutionHelpEntry(presenter.keyResolver, presenter.inlineCommentResolutionHelpLabel))
 			}
 			if presenter.showsCommentMotionHelp() {
-				entries = append(entries, helpEntry{Key: presenter.reviewCommentMotionHelpKeys(), Description: "Previous/next comment"})
+				entries = append(entries,
+					helpEntry{Key: presenter.reviewCommentMotionHelpKeys(), Description: "Previous/next comment"},
+					helpEntry{Key: presenter.reviewUnresolvedCommentMotionHelpKeys(), Description: "Previous/next unresolved comment"},
+				)
 			}
 			entries = append(entries,
 				helpEntry{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse section"},

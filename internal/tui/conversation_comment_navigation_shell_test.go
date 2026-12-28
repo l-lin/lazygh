@@ -38,6 +38,34 @@ func given_conversationNavigationProgram(t *testing.T, gui *gocui.Gui, detail gi
 	return subject, subject.currentPullRequestConversationDocument(summary, result.detail, width)
 }
 
+func then_threadHeaderLineOf(t *testing.T, document browserConversationDocument, threadID string) int {
+	t.Helper()
+
+	for index, section := range document.sections {
+		if section.inlineThread != nil && section.inlineThread.ID == threadID {
+			return document.sectionHeaderLines[index].headerFocusLine
+		}
+	}
+	t.Fatalf("expected a thread section with ID %q, actual %q", threadID, document.text)
+	return -1
+}
+
+func given_conversationDetailWithResolvedAndUnresolvedThreads() githubcli.PullRequestDetail {
+	return githubcli.PullRequestDetail{
+		Title: "First PR", Number: 42, Body: "Body", State: "OPEN", CreatedAt: "2026-05-19T09:00:00Z",
+		InlineCommentThreads: []githubcli.PullRequestReviewThread{
+			{
+				ID: "thread-unresolved", Path: "widget.go", Line: 3, DiffSide: "RIGHT",
+				Comments: []githubcli.PullRequestComment{{ID: "PRRC_1", Body: "Unresolved thread body", CreatedAt: "2026-05-19T10:00:00Z"}},
+			},
+			{
+				ID: "thread-resolved", Path: "widget.go", Line: 7, DiffSide: "RIGHT", IsResolved: true,
+				Comments: []githubcli.PullRequestComment{{ID: "PRRC_2", Body: "Resolved thread body", CreatedAt: "2026-05-19T11:00:00Z"}},
+			},
+		},
+	}
+}
+
 func then_commentHeaderLineOf(t *testing.T, document browserConversationDocument, body string) int {
 	t.Helper()
 
@@ -138,7 +166,7 @@ func TestUpdate_GivenMsgMoveReviewCommentOnAnotherTab_WhenMovingForward_ThenItRe
 	}
 }
 
-func TestUpdate_GivenMsgMoveReviewCommentWithUnresolvedFilter_WhenApplying_ThenItReturnsNoCommands(t *testing.T) {
+func TestUpdate_GivenMsgMoveReviewCommentWithUnresolvedFilter_WhenOnlyIssueCommentsExist_ThenItReturnsNoCommands(t *testing.T) {
 	gui := given_headlessGui(t)
 	defer gui.Close()
 	subject, _ := given_conversationNavigationProgram(t, gui, githubcli.PullRequestDetail{
@@ -150,6 +178,65 @@ func TestUpdate_GivenMsgMoveReviewCommentWithUnresolvedFilter_WhenApplying_ThenI
 
 	if len(actual) != 0 {
 		t.Fatalf("expected no commands for the unresolved-only filter, actual %d", len(actual))
+	}
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentWithUnresolvedFilterOnActivitiesTab_WhenMovingForward_ThenItJumpsToTheUnresolvedThreadAndSkipsTheResolvedOne(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject, document := given_conversationNavigationProgram(t, gui, given_conversationDetailWithResolvedAndUnresolvedThreads())
+
+	// Sections sort newest first, so the resolved thread header comes first.
+	// Forward from the top must skip it and land on the unresolved thread.
+	subject.detailState.viewState.cursor = detailPosition{line: 0, column: 0}
+	expected := then_threadHeaderLineOf(t, document, "thread-unresolved")
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward, Filter: reviewCommentNavigationFilterUnresolvedOnly})
+
+	if len(actual) != 1 {
+		t.Fatalf("expected one focus-review-comment command, actual %d", len(actual))
+	}
+	command, ok := actual[0].(focusReviewCommentCmd)
+	if !ok {
+		t.Fatalf("expected a focusReviewCommentCmd, actual %T", actual[0])
+	}
+	if command.RenderedLine != expected {
+		t.Fatalf("expected rendered line %d, actual %d", expected, command.RenderedLine)
+	}
+
+	subject.executeCmds(gui, actual)
+	then_detailCursorIs(t, subject.detailState.viewState, detailPosition{line: expected, column: 0})
+
+	// Backward from the newest line must also skip the resolved thread and
+	// land on the unresolved thread header above it.
+	subject.detailState.viewState.cursor = detailPosition{line: len(document.text), column: 0}
+
+	actual = Update(subject, MsgMoveReviewComment{Direction: reviewNavigationBackward, Filter: reviewCommentNavigationFilterUnresolvedOnly})
+
+	if len(actual) != 1 {
+		t.Fatalf("expected one focus-review-comment command, actual %d", len(actual))
+	}
+	command, ok = actual[0].(focusReviewCommentCmd)
+	if !ok {
+		t.Fatalf("expected a focusReviewCommentCmd, actual %T", actual[0])
+	}
+	if command.RenderedLine != expected {
+		t.Fatalf("expected rendered line %d, actual %d", expected, command.RenderedLine)
+	}
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentWithUnresolvedFilterOnActivitiesTab_WhenAllThreadsAreResolved_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	detail := given_conversationDetailWithResolvedAndUnresolvedThreads()
+	detail.InlineCommentThreads[0].IsResolved = true
+	subject, _ := given_conversationNavigationProgram(t, gui, detail)
+	subject.detailState.viewState.cursor = detailPosition{line: 0, column: 0}
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward, Filter: reviewCommentNavigationFilterUnresolvedOnly})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands when all threads are resolved, actual %d", len(actual))
 	}
 }
 

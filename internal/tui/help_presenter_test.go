@@ -43,7 +43,7 @@ func TestHelpPresenter_GivenPullRequestChangesDetailContextWithInlineReplyAvaila
 	then_helpEntriesContainKey(t, actual, "Reply to inline comment", "r")
 }
 
-func TestHelpPresenter_GivenActivitiesDetailContext_WhenListingLocalHelpEntries_ThenItShowsTheCommentMotionEntry(t *testing.T) {
+func TestHelpPresenter_GivenActivitiesDetailContext_WhenListingLocalHelpEntries_ThenItShowsTheCommentMotionEntries(t *testing.T) {
 	subject := helpPresenter{
 		actionContext: ActionContext{
 			Mode:            ScreenModeBrowser,
@@ -57,9 +57,10 @@ func TestHelpPresenter_GivenActivitiesDetailContext_WhenListingLocalHelpEntries_
 	actual := subject.localHelpEntries()
 
 	then_helpEntriesContainKey(t, actual, "Previous/next comment", "[c/]c")
+	then_helpEntriesContainKey(t, actual, "Previous/next unresolved comment", "[C/]C")
 }
 
-func TestHelpPresenter_GivenChangesDetailContext_WhenListingLocalHelpEntries_ThenItShowsTheCommentMotionEntry(t *testing.T) {
+func TestHelpPresenter_GivenChangesDetailContext_WhenListingLocalHelpEntries_ThenItShowsTheCommentMotionEntries(t *testing.T) {
 	subject := helpPresenter{
 		actionContext: ActionContext{
 			Mode:            ScreenModeBrowser,
@@ -73,6 +74,7 @@ func TestHelpPresenter_GivenChangesDetailContext_WhenListingLocalHelpEntries_The
 	actual := subject.localHelpEntries()
 
 	then_helpEntriesContainKey(t, actual, "Previous/next comment", "[c/]c")
+	then_helpEntriesContainKey(t, actual, "Previous/next unresolved comment", "[C/]C")
 }
 
 func given_resolvedKeybindingAction(scope string, action string, label string) resolvedKeybindingAction {

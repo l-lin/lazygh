@@ -26,6 +26,11 @@ func given_reviewSection(body string) browserDetailSection {
 	return browserDetailSection{header: "Review header", body: body, review: &review}
 }
 
+func given_inlineThreadSection(id string, resolved bool) browserDetailSection {
+	thread := githubdomain.ReviewThread{ID: id, IsResolved: resolved}
+	return browserDetailSection{header: "Thread header " + id, body: "Thread body " + id, inlineThread: &thread}
+}
+
 func TestBrowserConversationCommentNavigationTarget_GivenCommitAndBodylessReviewSections_WhenMovingForward_ThenItSkipsThem(t *testing.T) {
 	document := given_conversationDocumentWithSections(
 		given_commentSection("First comment"),
@@ -36,7 +41,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenCommitAndBodylessReview
 	firstCommentHeader := document.sectionHeaderLines[0].headerFocusLine
 	secondCommentHeader := document.sectionHeaderLines[3].headerFocusLine
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, firstCommentHeader, reviewNavigationForward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, firstCommentHeader, reviewNavigationForward, reviewCommentNavigationFilterAll)
 
 	expected := secondCommentHeader
 	if !actualFound || actual != expected {
@@ -54,7 +59,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenCommitAndBodylessReview
 	firstCommentHeader := document.sectionHeaderLines[0].headerFocusLine
 	secondCommentHeader := document.sectionHeaderLines[3].headerFocusLine
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, secondCommentHeader, reviewNavigationBackward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, secondCommentHeader, reviewNavigationBackward, reviewCommentNavigationFilterAll)
 
 	expected := firstCommentHeader
 	if !actualFound || actual != expected {
@@ -68,7 +73,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenCursorOnCommentHeader_W
 		given_commentSection("Second comment"),
 	)
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward, reviewCommentNavigationFilterAll)
 
 	expected := document.sectionHeaderLines[1].headerFocusLine
 	if !actualFound || actual != expected {
@@ -93,7 +98,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenCursorInsideCommentBody
 		t.Fatal("expected a body line in the second comment section")
 	}
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, documentLine, reviewNavigationBackward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, documentLine, reviewNavigationBackward, reviewCommentNavigationFilterAll)
 
 	expected := document.sectionHeaderLines[1].headerFocusLine
 	if !actualFound || actual != expected {
@@ -107,7 +112,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenNoCommentBelow_WhenMovi
 		given_commitSection(),
 	)
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward, reviewCommentNavigationFilterAll)
 
 	if actualFound {
 		t.Fatalf("expected no forward target after the last comment, actual %d", actual)
@@ -120,7 +125,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenNoCommentAbove_WhenMovi
 		given_commentSection("First comment"),
 	)
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[1].headerFocusLine, reviewNavigationBackward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[1].headerFocusLine, reviewNavigationBackward, reviewCommentNavigationFilterAll)
 
 	if actualFound {
 		t.Fatalf("expected no backward target before the first comment, actual %d", actual)
@@ -135,7 +140,7 @@ func TestBrowserConversationCommentNavigationTarget_GivenCollapsedCommentSection
 		given_commentSection("Second comment"),
 	)
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward, reviewCommentNavigationFilterAll)
 
 	expected := document.sectionHeaderLines[1].headerFocusLine
 	if !actualFound || actual != expected {
@@ -179,10 +184,53 @@ func TestBrowserConversationCommentNavigationTarget_GivenInlineThreadSections_Wh
 		given_commitSection(),
 	)
 
-	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward)
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward, reviewCommentNavigationFilterAll)
 
 	expected := document.sectionHeaderLines[1].headerFocusLine
 	if !actualFound || actual != expected {
 		t.Fatalf("expected forward target %d, actual %d (found %v)", expected, actual, actualFound)
+	}
+}
+
+func TestBrowserConversationCommentNavigationTarget_GivenResolvedAndUnresolvedThreads_WhenMovingForwardWithUnresolvedFilter_ThenItSkipsTheResolvedThread(t *testing.T) {
+	document := given_conversationDocumentWithSections(
+		given_commentSection("First comment"),
+		given_inlineThreadSection("thread-resolved", true),
+		given_inlineThreadSection("thread-unresolved", false),
+	)
+
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward, reviewCommentNavigationFilterUnresolvedOnly)
+
+	expected := document.sectionHeaderLines[2].headerFocusLine
+	if !actualFound || actual != expected {
+		t.Fatalf("expected forward target %d past the resolved thread, actual %d (found %v)", expected, actual, actualFound)
+	}
+}
+
+func TestBrowserConversationCommentNavigationTarget_GivenOnlyResolvedThreads_WhenMovingWithUnresolvedFilter_ThenItReportsNoTarget(t *testing.T) {
+	document := given_conversationDocumentWithSections(
+		given_commentSection("First comment"),
+		given_inlineThreadSection("thread-resolved", true),
+	)
+
+	_, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[0].headerFocusLine, reviewNavigationForward, reviewCommentNavigationFilterUnresolvedOnly)
+
+	if actualFound {
+		t.Fatal("expected no unresolved thread target, actual a target")
+	}
+}
+
+func TestBrowserConversationCommentNavigationTarget_GivenUnresolvedThreads_WhenMovingBackwardWithUnresolvedFilter_ThenItLandsOnTheNearestUnresolvedThread(t *testing.T) {
+	document := given_conversationDocumentWithSections(
+		given_inlineThreadSection("thread-unresolved-old", false),
+		given_inlineThreadSection("thread-resolved", true),
+		given_inlineThreadSection("thread-unresolved-new", false),
+	)
+
+	actual, actualFound := browserConversationCommentNavigationTarget(document, document.sectionHeaderLines[2].headerFocusLine, reviewNavigationBackward, reviewCommentNavigationFilterUnresolvedOnly)
+
+	expected := document.sectionHeaderLines[0].headerFocusLine
+	if !actualFound || actual != expected {
+		t.Fatalf("expected backward target %d past the resolved thread, actual %d (found %v)", expected, actual, actualFound)
 	}
 }
