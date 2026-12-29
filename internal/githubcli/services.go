@@ -16,6 +16,7 @@ type PullRequestDetailService struct {
 	refreshes       map[string]*pullRequestRefresh
 	codeownersMutex sync.Mutex
 	codeowners      map[string]*pullRequestCodeownersEntry
+	headRefNames    *pullRequestHeadRefCache
 }
 
 type PullRequestMutationService struct {
@@ -135,7 +136,7 @@ func newPullRequestListService(transport sharedTransport) *PullRequestListServic
 }
 
 func newPullRequestDetailService(transport sharedTransport) *PullRequestDetailService {
-	return &PullRequestDetailService{serviceBase: newServiceBase(transport)}
+	return &PullRequestDetailService{serviceBase: newServiceBase(transport), headRefNames: &pullRequestHeadRefCache{}}
 }
 
 func newPullRequestMutationService(transport sharedTransport) *PullRequestMutationService {

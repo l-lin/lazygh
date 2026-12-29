@@ -23,7 +23,7 @@ func given_conversationNavigationProgram(t *testing.T, gui *gocui.Gui, detail gi
 
 	then_noError(t, subject.layout(gui))
 	then_noError(t, subject.openDetail(gui, nil))
-	subject.detailState.activeTab = CommentsDetailTab
+	subject.detailState.activeTab = fixedDetailTab(CommentsDetailTab)
 	then_noError(t, subject.refreshDetailView(gui))
 
 	summary, summaryOK := subject.selectedPullRequestSummaryForDetail()
@@ -157,7 +157,7 @@ func TestUpdate_GivenMsgMoveReviewCommentOnAnotherTab_WhenMovingForward_ThenItRe
 		Title: "First PR", Number: 42, Body: "Body", State: "OPEN",
 		Comments: []githubcli.PullRequestComment{{ID: "C1", Body: "First comment", CreatedAt: "2026-05-19T10:00:00Z"}},
 	})
-	subject.detailState.activeTab = DescriptionDetailTab
+	subject.detailState.activeTab = fixedDetailTab(DescriptionDetailTab)
 
 	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
 

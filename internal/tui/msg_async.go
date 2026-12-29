@@ -63,6 +63,13 @@ type MsgCommitDiffLoaded struct {
 	Err            error
 }
 
+type MsgRawFileLoaded struct {
+	PullRequestKey string
+	FilePath       string
+	Content        string
+	Err            error
+}
+
 type MsgIssueDetailLoaded struct {
 	Repository string
 	Number     int
@@ -112,6 +119,7 @@ func (MsgNotificationsLoaded) isMsg()          {}
 func (MsgPullRequestDetailLoaded) isMsg()      {}
 func (MsgPullRequestDiffLoaded) isMsg()        {}
 func (MsgCommitDiffLoaded) isMsg()             {}
+func (MsgRawFileLoaded) isMsg()                {}
 func (MsgIssueDetailLoaded) isMsg()            {}
 func (MsgReleaseDetailLoaded) isMsg()          {}
 func (MsgCurrentDetailImageHTMLLoaded) isMsg() {}

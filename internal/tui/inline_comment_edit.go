@@ -69,7 +69,7 @@ func (program *Program) selectedBrowserInlineCommentActionTarget() (pullRequestR
 		return pullRequestReviewCommentActionTarget{}, false
 	}
 
-	switch program.detailState.activeTab {
+	switch program.detailState.activeTab.fixedTabOrZero() {
 	case CommentsDetailTab:
 		return program.selectedBrowserCommentsInlineCommentActionTarget()
 	case ChangesDetailTab:

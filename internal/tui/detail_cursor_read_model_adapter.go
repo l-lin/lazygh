@@ -18,7 +18,7 @@ func (program *Program) currentDetailCursorReadModel() detailCursorReadModel {
 		model.descriptionKnown = true
 	}
 	if summary, ok := program.selectedPullRequestSummaryForDetail(); ok {
-		if program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == CommitsDetailTab {
+		if program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(CommitsDetailTab) {
 			if result, ok := program.pullRequestDetailForSummary(summary); ok && result.err == nil {
 				model.pullRequestCommitsSummary = summary
 				model.pullRequestCommits = result.detail.Commits

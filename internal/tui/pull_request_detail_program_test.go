@@ -243,12 +243,12 @@ func TestLayout_GivenPullRequestCommits_WhenRendering_ThenBrowserModeShowsFourDe
 	then_noError(t, actualErr)
 	actualErr = subject.nextDetailTab(gui, nil)
 	then_noError(t, actualErr)
-	if subject.detailState.activeTab != CommentsDetailTab {
+	if !subject.detailState.activeTab.isFixed(CommentsDetailTab) {
 		t.Fatalf("expected active detail tab %v, actual %v", CommentsDetailTab, subject.detailState.activeTab)
 	}
 	actualErr = subject.nextDetailTab(gui, nil)
 	then_noError(t, actualErr)
-	if subject.detailState.activeTab != CommitsDetailTab {
+	if !subject.detailState.activeTab.isFixed(CommitsDetailTab) {
 		t.Fatalf("expected active detail tab %v, actual %v", CommitsDetailTab, subject.detailState.activeTab)
 	}
 	for _, expected := range []string{"● 2222222 newer commit", "│ Authors: Newer Dev", "│ Rendered newer body", "● 1111111 older commit", "│ Authors: Older Dev", "│ Rendered older body"} {
@@ -270,7 +270,7 @@ func TestLayout_GivenPullRequestCommits_WhenRendering_ThenBrowserModeShowsFourDe
 
 	actualErr = subject.previousDetailTab(gui, nil)
 	then_noError(t, actualErr)
-	if subject.detailState.activeTab != CommentsDetailTab {
+	if !subject.detailState.activeTab.isFixed(CommentsDetailTab) {
 		t.Fatalf("expected active detail tab %v after going backward, actual %v", CommentsDetailTab, subject.detailState.activeTab)
 	}
 }
@@ -1831,6 +1831,9 @@ type fakePullRequestDetailLoader struct {
 	fileTeamOwnerErrors               map[string]error
 	fileTeamOwnerCalls                []string
 	fileTeamOwnerPaths                [][]string
+	fileContents                      map[string]string
+	fileContentErrors                 map[string]error
+	fileContentCalls                  []string
 	commentCalls                      []string
 	commentBodies                     []string
 	commentErr                        error
@@ -2133,6 +2136,22 @@ func (loader *fakePullRequestDetailLoader) GetCommitDiff(repository string, comm
 		}
 	}
 	return githubdomain.CommitDiff{}, nil
+}
+
+func (loader *fakePullRequestDetailLoader) GetPullRequestFileContent(repository string, number int, filePath string) (string, error) {
+	key := repository + "#" + strconv.Itoa(number) + "\x00" + filePath
+	loader.fileContentCalls = append(loader.fileContentCalls, key)
+	if loader.fileContentErrors != nil {
+		if err, ok := loader.fileContentErrors[key]; ok {
+			return "", err
+		}
+	}
+	if loader.fileContents != nil {
+		if content, ok := loader.fileContents[key]; ok {
+			return content, nil
+		}
+	}
+	return "", nil
 }
 
 func (loader *fakePullRequestDetailLoader) GetPullRequestFileTeamOwners(repository string, number int, filePaths []string) (map[string][]string, error) {

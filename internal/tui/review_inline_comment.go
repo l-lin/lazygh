@@ -127,5 +127,5 @@ func pullRequestInlineCommentSelectionFromRenderedRows(repository string, number
 }
 
 func (program *Program) browserChangesInlineCommentShortcutActive() bool {
-	return program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == ChangesDetailTab
+	return program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(ChangesDetailTab)
 }

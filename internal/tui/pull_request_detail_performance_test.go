@@ -13,7 +13,7 @@ func TestCurrentDetailDocument_GivenTheCommentsTabForTheSamePullRequest_WhenBuil
 	}}
 	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), &fakePullRequestDetailLoader{})
 	subject.markdownRenderer = renderer
-	subject.detailState.activeTab = CommentsDetailTab
+	subject.detailState.activeTab = fixedDetailTab(CommentsDetailTab)
 	subject.pullRequestDetailCache["acme/widgets#42"] = pullRequestDetailResult{detail: githubcli.ToDomainPullRequestDetail(githubcli.PullRequestDetail{
 		Title:  "First PR",
 		Number: 42,
@@ -225,7 +225,7 @@ func TestCurrentActionsPopupActions_GivenChangesTabDiffAlreadyRendered_WhenResol
 
 	then_noError(t, subject.layout(gui))
 	then_noError(t, subject.openDetail(gui, nil))
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	then_noError(t, subject.afterStateChange(gui))
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered original inline body")
 	renderer.callCount = 0
@@ -262,7 +262,7 @@ func TestMoveActionsPopupSelection_GivenChangesTabPopupAlreadyOpen_WhenNavigatin
 
 	then_noError(t, subject.layout(gui))
 	then_noError(t, subject.openDetail(gui, nil))
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	then_noError(t, subject.afterStateChange(gui))
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered original inline body")
 	then_noError(t, subject.openActionsPopup(gui, nil))

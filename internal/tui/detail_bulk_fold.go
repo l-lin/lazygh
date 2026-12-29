@@ -64,7 +64,9 @@ func (program *Program) setAllReviewInlineConversationFolds(detailDocument detai
 }
 
 func (program *Program) setAllBrowserDetailFolds(detailDocument detailDocument, collapsed bool) (detailViewSyncPlan, bool) {
-	if !program.shouldShowPullRequestDetailTabs() {
+	// Raw tabs have no overview sections to fold; fixedTabOrZero() would route
+	// them onto the Description branch.
+	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab.isRawFile() {
 		return detailViewSyncPlan{}, false
 	}
 
@@ -77,7 +79,7 @@ func (program *Program) setAllBrowserDetailFolds(detailDocument detailDocument, 
 		return detailViewSyncPlan{}, false
 	}
 
-	switch program.detailState.activeTab {
+	switch program.detailState.activeTab.fixedTabOrZero() {
 	case ChangesDetailTab:
 		return program.setAllBrowserChangesThreadFolds(summary, detailDocument, collapsed)
 	case CommitChangesDetailTab:

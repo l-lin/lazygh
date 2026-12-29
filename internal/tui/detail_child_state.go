@@ -25,7 +25,7 @@ func (state detailStateModel) withWordWrapToggled() detailStateModel {
 	return state.withWordWrapEnabled(!state.wordWrapEnabled())
 }
 
-func (state detailStateModel) withActiveTab(tab DetailTab) detailStateModel {
+func (state detailStateModel) withActiveTab(tab detailTabID) detailStateModel {
 	state.activeTab = tab
 	return state
 }
@@ -37,13 +37,13 @@ func (state detailStateModel) withCommitDiffTabOpened(pullRequestKey string, com
 
 func (state detailStateModel) withCommitDiffTabCleared() detailStateModel {
 	state.commitDiffTab = state.commitDiffTab.cleared()
-	if state.activeTab == CommitChangesDetailTab {
-		state.activeTab = DescriptionDetailTab
+	if state.activeTab.isFixed(CommitChangesDetailTab) {
+		state.activeTab = fixedDetailTab(DescriptionDetailTab)
 	}
 	return state
 }
 
-func (state detailStateModel) withProjectedScreenStateApplication(application projectedScreenStateApplication, visibleTabs []DetailTab) detailStateModel {
+func (state detailStateModel) withProjectedScreenStateApplication(application projectedScreenStateApplication, visibleTabs []detailTabID) detailStateModel {
 	if !application.hasDetailTab {
 		return state
 	}
@@ -53,7 +53,7 @@ func (state detailStateModel) withProjectedScreenStateApplication(application pr
 	return state
 }
 
-func (state detailStateModel) withAdvancedActiveTab(delta int, visibleTabs []DetailTab) detailStateModel {
+func (state detailStateModel) withAdvancedActiveTab(delta int, visibleTabs []detailTabID) detailStateModel {
 	if len(visibleTabs) == 0 || delta == 0 {
 		return state
 	}
@@ -68,7 +68,7 @@ func (state detailStateModel) withAdvancedActiveTab(delta int, visibleTabs []Det
 	return state
 }
 
-func detailTabIndex(visibleTabs []DetailTab, activeTab DetailTab) int {
+func detailTabIndex(visibleTabs []detailTabID, activeTab detailTabID) int {
 	for index, tab := range visibleTabs {
 		if tab == activeTab {
 			return index
@@ -77,9 +77,9 @@ func detailTabIndex(visibleTabs []DetailTab, activeTab DetailTab) int {
 	return 0
 }
 
-func detailTabAtIndex(visibleTabs []DetailTab, index int) (DetailTab, bool) {
+func detailTabAtIndex(visibleTabs []detailTabID, index int) (detailTabID, bool) {
 	if index < 0 || index >= len(visibleTabs) {
-		return DescriptionDetailTab, false
+		return fixedDetailTab(DescriptionDetailTab), false
 	}
 	return visibleTabs[index], true
 }

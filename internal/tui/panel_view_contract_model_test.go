@@ -113,7 +113,7 @@ func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingTabKeys_ThenOnly
 	then_currentPanelViewIs(t, gui, mainPanelViewZero)
 	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(mainPanelViewZero), gocui.KeyTab)(gui, nil))
 	then_currentPanelViewIs(t, gui, mainPanelViewZero)
-	if actual := subject.detailState.activeTab; actual != CommentsDetailTab {
+	if actual := subject.detailState.activeTab; !actual.isFixed(CommentsDetailTab) {
 		t.Fatalf("expected view 0 to switch to tab %v, actual %v", CommentsDetailTab, actual)
 	}
 }

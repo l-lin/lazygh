@@ -49,6 +49,10 @@ func (program *Program) routeURLClipboardBrowserAndLinkFollowUps(msg Msg) update
 		return handledUpdate(program.applyOpenLinkUnderCursorRequested(actual))
 	case MsgDisplayCommitChangesRequested:
 		return handledUpdate(program.applyDisplayCommitChangesRequested(actual))
+	case MsgViewRawFileRequested:
+		return handledUpdate(program.applyViewRawFileRequested(actual))
+	case MsgCloseRawFileTabRequested:
+		return handledUpdate(program.applyCloseRawFileTabRequested(actual))
 	case MsgOpenLinkUnderCursorResolved:
 		return handledUpdate(program.applyOpenLinkUnderCursorResolved(actual))
 	case MsgOpenPullRequestBuildRunPopupLinkRequested:

@@ -73,10 +73,10 @@ func (program *Program) toggleBrowserDetailSectionVisibility(detailDocument deta
 		return detailViewSyncPlan{}, false
 	}
 
-	if program.detailState.activeTab == ChangesDetailTab {
+	if program.detailState.activeTab.isFixed(ChangesDetailTab) {
 		return program.toggleBrowserChangesVisibility(summary, detailDocument)
 	}
-	if program.detailState.activeTab == CommitChangesDetailTab {
+	if program.detailState.activeTab.isFixed(CommitChangesDetailTab) {
 		pullRequestKey := pullRequestDetailKey(summary.Repository, summary.Number)
 		if !program.detailState.commitDiffTab.visibleForPullRequestKey(pullRequestKey) {
 			return detailViewSyncPlan{}, false
@@ -84,7 +84,7 @@ func (program *Program) toggleBrowserDetailSectionVisibility(detailDocument deta
 		return program.toggleCommitDiffVisibility(pullRequestKey, program.detailState.commitDiffTab.commitOID, detailDocument)
 	}
 
-	if program.detailState.activeTab == CommentsDetailTab {
+	if program.detailState.activeTab.isFixed(CommentsDetailTab) {
 		sectionAtCursor, ok := program.browserConversationSectionAtCursor(summary, result.detail, detailDocument.width, program.detailState.viewState.cursor.line)
 		if !ok {
 			return detailViewSyncPlan{}, false

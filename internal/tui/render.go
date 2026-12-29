@@ -39,10 +39,10 @@ func (program *Program) sidebarTopPaneHeight() int {
 
 func (program *Program) configureDetailView(view *gocui.View) {
 	program.applyViewStyle(view, FocusDetailView, program.detailViewTitle(), false)
-	if program.shouldShowPullRequestDetailTabs() {
+	if program.shouldShowPullRequestDetailTabs() || (program.reviewModeActive() && !program.reviewSessionShowsDescription()) {
 		view.TitlePrefix = "[0]"
 		view.Tabs = program.detailTabLabels()
-		view.TabIndex = int(program.detailState.activeTab)
+		view.TabIndex = program.activeDetailTabIndex()
 		view.SelFgColor = gocui.GetColor(theme.ActiveTextHex) | gocui.AttrBold
 	}
 	view.Wrap = false

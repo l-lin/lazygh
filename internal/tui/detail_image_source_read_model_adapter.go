@@ -6,7 +6,7 @@ func (program *Program) currentDetailImageSourceReadModel() detailImageSourceRea
 		return model
 	}
 
-	model.activeTab = program.detailState.activeTab
+	model.activeTab = program.detailState.activeTab.fixedTabOrZero()
 	model.reviewModeActive = program.reviewModeActive()
 	if model.reviewModeActive {
 		reviewModel := program.reviewSessionReadModel()

@@ -162,7 +162,7 @@ func prepareManualVisualBrowserChangesGutterState(_ *testing.T, gui *gocui.Gui, 
 	if actualErr := subject.openDetail(gui, nil); actualErr != nil {
 		return actualErr
 	}
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	if actualErr := subject.afterStateChange(gui); actualErr != nil {
 		return actualErr
 	}

@@ -59,7 +59,7 @@ func (program *Program) selectedBrowserInlineCommentReplyTarget() (pullRequestRe
 		return pullRequestReviewThreadReplyTarget{}, false
 	}
 
-	switch program.detailState.activeTab {
+	switch program.detailState.activeTab.fixedTabOrZero() {
 	case CommentsDetailTab:
 		return program.selectedBrowserConversationsInlineCommentReplyTarget()
 	case ChangesDetailTab:
@@ -160,7 +160,7 @@ func (program *Program) inlineCommentReplyShortcutContextActive() bool {
 	if !program.shouldShowPullRequestDetailTabs() {
 		return false
 	}
-	switch program.detailState.activeTab {
+	switch program.detailState.activeTab.fixedTabOrZero() {
 	case CommentsDetailTab, ChangesDetailTab:
 		return true
 	default:

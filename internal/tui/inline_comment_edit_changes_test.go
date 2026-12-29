@@ -25,7 +25,7 @@ func TestActionsPopup_GivenBrowserChangesTabCursorOnAnOwnedInlineComment_WhenOpe
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered original inline body")
@@ -61,7 +61,7 @@ func TestEditInlineComment_GivenBrowserChangesTabSubmit_WhenSubmittingOptimistic
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered original inline body")
@@ -133,7 +133,7 @@ func TestDeleteInlineComment_GivenBrowserChangesTabAction_WhenSubmittingOptimist
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered original inline body")

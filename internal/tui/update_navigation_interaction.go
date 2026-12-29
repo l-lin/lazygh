@@ -173,7 +173,7 @@ func (program *Program) finishOpenPullRequestInBrowserView(sideFocus Focus) {
 	program.clearReviewSession()
 	program.clearCommitDiffTabState()
 	program.invalidateReviewDiffRenderCache()
-	program.setDetailActiveTab(DescriptionDetailTab)
+	program.setDetailActiveTab(fixedDetailTab(DescriptionDetailTab))
 	program.resetDetailViewState()
 	program.clearDetailPendingPrefix()
 	program.clearPendingSelectionPrefix()
@@ -208,14 +208,11 @@ func (program *Program) applyFeedbackSet(message MsgFeedbackSet) {
 }
 
 func (program *Program) applyAdvanceDetailTab(message MsgAdvanceDetailTab) {
-	if program.modeDescriptor().Mode() != ScreenModeBrowser {
-		return
-	}
-	if program.overlayState.helpVisible || program.model.SearchActive() || !program.shouldShowPullRequestDetailTabs() {
+	if !program.detailTabNavigationAllowed() {
 		return
 	}
 	program.clearDetailPendingPrefix()
-	visibleTabs := program.visibleDetailTabs()
+	visibleTabs := program.visibleDetailTabIDs()
 	if len(visibleTabs) == 0 || message.Delta == 0 {
 		return
 	}

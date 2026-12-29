@@ -51,7 +51,7 @@ func TestManualVisual_BrowserChangesInlineCommentResolutionShortcut(t *testing.T
 	if actualErr = subject.openDetail(gui, nil); actualErr != nil {
 		t.Fatalf("expected no error, actual %v", actualErr)
 	}
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	if actualErr = subject.afterStateChange(gui); actualErr != nil {
 		t.Fatalf("expected no error, actual %v", actualErr)
 	}

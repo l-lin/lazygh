@@ -84,8 +84,9 @@ func TestReviewMode_GivenStartReviewActionSelected_WhenExecuting_ThenItRepurpose
 	if !strings.Contains(detailView.Buffer(), detailInlineCommentLocationIcon+" internal/tui/render.go") || !strings.Contains(detailView.Buffer(), "@@ -1,2 +1,3 @@") {
 		t.Fatalf("expected detail view to contain the iconified first parsed diff file, actual %q", detailView.Buffer())
 	}
-	if len(detailView.Tabs) != 0 {
-		t.Fatalf("expected review diff view to hide browser detail tabs, actual %v", detailView.Tabs)
+	expectedTab := detailChangesIcon + " Changes"
+	if len(detailView.Tabs) != 1 || detailView.Tabs[0] != expectedTab {
+		t.Fatalf("expected review diff view to expose the Changes tab %q, actual %v", expectedTab, detailView.Tabs)
 	}
 	if !reflect.DeepEqual(loader.diffCalls, []string{"acme/widgets#42"}) {
 		t.Fatalf("expected diff calls %v, actual %v", []string{"acme/widgets#42"}, loader.diffCalls)
@@ -1237,7 +1238,7 @@ func TestBrowserMode_GivenReviewRenderingSupport_WhenRefreshingThePullRequestDet
 		},
 	}
 	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), loader)
-	subject.detailState.activeTab = CommentsDetailTab
+	subject.detailState.activeTab = fixedDetailTab(CommentsDetailTab)
 	subject.markdownRenderer = &fakeMarkdownRenderer{outputs: map[string]string{"Inline body": "Rendered inline body"}}
 	gui := given_headlessGui(t)
 	defer gui.Close()
@@ -1512,7 +1513,7 @@ func TestReviewMode_GivenItStartedFromPullRequestDetail_WhenExiting_ThenItRestor
 		},
 	}
 	subject := given_pullRequestCommentProgram(model, loader)
-	subject.detailState.activeTab = CommentsDetailTab
+	subject.detailState.activeTab = fixedDetailTab(CommentsDetailTab)
 	gui := given_headlessGui(t)
 	defer gui.Close()
 	subject.configureGUI(gui)
@@ -1539,7 +1540,7 @@ func TestReviewMode_GivenItStartedFromPullRequestDetail_WhenExiting_ThenItRestor
 	if subject.model.SelectedPullRequestIndex(RequestedPullRequestsTab) != 1 {
 		t.Fatalf("expected requested pull request selection 1, actual %d", subject.model.SelectedPullRequestIndex(RequestedPullRequestsTab))
 	}
-	if subject.detailState.activeTab != CommentsDetailTab {
+	if !subject.detailState.activeTab.isFixed(CommentsDetailTab) {
 		t.Fatalf("expected detail tab %v, actual %v", CommentsDetailTab, subject.detailState.activeTab)
 	}
 	then_currentViewNameIs(t, gui, viewDetailName)

@@ -54,7 +54,7 @@ func (program *Program) selectedPullRequestCommentEditActionTarget() (pullReques
 	if program.model.Focus() != FocusDetailView || program.reviewModeActive() {
 		return pullRequestCommentEditActionTarget{}, false
 	}
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != CommentsDetailTab {
+	if !program.shouldShowPullRequestDetailTabs() || !program.detailState.activeTab.isFixed(CommentsDetailTab) {
 		return pullRequestCommentEditActionTarget{}, false
 	}
 

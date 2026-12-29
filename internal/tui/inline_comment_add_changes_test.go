@@ -211,7 +211,7 @@ func given_browserChangesDetailFocusForInlineComment(t *testing.T, gui *gocui.Gu
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	actualErr = subject.focusDetailView(gui, nil)

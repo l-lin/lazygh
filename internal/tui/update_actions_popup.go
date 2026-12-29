@@ -36,6 +36,10 @@ func (program *Program) applyActionsPopupRequestedMessage(requested Msg) []Cmd {
 		return program.applyOpenLinkUnderCursorRequested(actual)
 	case MsgDisplayCommitChangesRequested:
 		return program.applyDisplayCommitChangesRequested(actual)
+	case MsgViewRawFileRequested:
+		return program.applyViewRawFileRequested(actual)
+	case MsgCloseRawFileTabRequested:
+		return program.applyCloseRawFileTabRequested(actual)
 	case MsgToggleDetailWordWrapRequested:
 		program.applyToggleDetailWordWrapRequested()
 		return nil
@@ -207,7 +211,7 @@ func (program *Program) startReviewSessionWithMode(summary githubdomain.PullRequ
 	program.clearDetailPendingPrefix()
 	trimmedPendingReviewID := strings.TrimSpace(pendingReviewID)
 	sourceFocus := program.model.Focus()
-	sourceDetailTab := program.detailState.activeTab
+	sourceDetailTab := program.detailState.activeTab.fixedTabOrZero()
 	sourcePaneLayoutSize := program.model.paneLayoutSize
 	sourceFullscreenPane := program.model.fullscreenPane
 	sourceDetailFullscreenReturn := program.model.detailFullscreenReturnSize
@@ -249,7 +253,9 @@ func (program *Program) restorePullRequestBrowserFromReviewMode() {
 	sourceDetailFullscreenReturn := program.navigationState.reviewSession.sourceDetailFullscreenReturn
 	program.clearReviewSession()
 	program.invalidateReviewDiffRenderCache()
-	program.setDetailActiveTab(sourceDetailTab)
+	// Raw tabs opened in the review session do not survive review exit.
+	program.clearRawFileTabsState()
+	program.setDetailActiveTab(fixedDetailTab(sourceDetailTab))
 	program.clearDetailPendingPrefix()
 	program.model.SetPaneLayoutSize(sourcePaneLayoutSize)
 	program.model.SetFullscreenPane(sourceFullscreenPane)

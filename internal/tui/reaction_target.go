@@ -54,7 +54,7 @@ func (program *Program) selectedPullRequestReactionActionTarget() (pullRequestRe
 		if !ok {
 			return pullRequestReactionActionTarget{}, false
 		}
-		switch program.detailState.activeTab {
+		switch program.detailState.activeTab.fixedTabOrZero() {
 		case CommentsDetailTab:
 			return program.selectedBrowserCommentReactionActionTarget(summary)
 		case ChangesDetailTab:
@@ -65,7 +65,7 @@ func (program *Program) selectedPullRequestReactionActionTarget() (pullRequestRe
 			return pullRequestReactionActionTarget{}, false
 		}
 	case FocusPullRequestsView:
-		if program.detailState.activeTab != DescriptionDetailTab {
+		if !program.detailState.activeTab.isFixed(DescriptionDetailTab) {
 			return pullRequestReactionActionTarget{}, false
 		}
 		summary, ok := program.model.SelectedPullRequestSummary()
@@ -99,7 +99,7 @@ func (program *Program) selectedPullRequestReactionTargetFromSummary(summary git
 }
 
 func (program *Program) selectedBrowserCommentReactionActionTarget(summary githubdomain.PullRequest) (pullRequestReactionActionTarget, bool) {
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != CommentsDetailTab {
+	if !program.shouldShowPullRequestDetailTabs() || !program.detailState.activeTab.isFixed(CommentsDetailTab) {
 		return pullRequestReactionActionTarget{}, false
 	}
 
@@ -172,7 +172,7 @@ func (program *Program) selectedBrowserCommentReactionActionTarget(summary githu
 }
 
 func (program *Program) selectedBrowserChangesReactionActionTarget(summary githubdomain.PullRequest) (pullRequestReactionActionTarget, bool) {
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != ChangesDetailTab {
+	if !program.shouldShowPullRequestDetailTabs() || !program.detailState.activeTab.isFixed(ChangesDetailTab) {
 		return pullRequestReactionActionTarget{}, false
 	}
 

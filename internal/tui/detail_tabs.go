@@ -10,10 +10,7 @@ import (
 )
 
 func (program *Program) nextDetailTab(gui *gocui.Gui, view *gocui.View) error {
-	if program.modeDescriptor().Mode() != ScreenModeBrowser {
-		return nil
-	}
-	if program.overlayState.helpVisible || program.model.SearchActive() || !program.shouldShowPullRequestDetailTabs() {
+	if !program.detailTabNavigationAllowed() {
 		return nil
 	}
 
@@ -21,15 +18,23 @@ func (program *Program) nextDetailTab(gui *gocui.Gui, view *gocui.View) error {
 }
 
 func (program *Program) previousDetailTab(gui *gocui.Gui, view *gocui.View) error {
-	if program.modeDescriptor().Mode() != ScreenModeBrowser {
-		return nil
-	}
-
-	if program.overlayState.helpVisible || program.model.SearchActive() || !program.shouldShowPullRequestDetailTabs() {
+	if !program.detailTabNavigationAllowed() {
 		return nil
 	}
 
 	return program.dispatch(gui, MsgAdvanceDetailTab{Delta: -1})
+}
+
+// detailTabNavigationAllowed gates the previous_tab/next_tab keys. Browser
+// mode requires the detail tab bar. Review modes always show the review tab bar.
+func (program *Program) detailTabNavigationAllowed() bool {
+	if program.overlayState.helpVisible || program.model.SearchActive() {
+		return false
+	}
+	if program.modeDescriptor().Mode() != ScreenModeBrowser {
+		return true
+	}
+	return program.shouldShowPullRequestDetailTabs()
 }
 
 func (program *Program) shouldShowPullRequestDetailTabs() bool {
@@ -39,18 +44,57 @@ func (program *Program) shouldShowPullRequestDetailTabs() bool {
 	return program.mainViewResolver().ContentKind == MainContentKindPullRequestDetail
 }
 
-var browserDetailTabs = []DetailTab{DescriptionDetailTab, CommentsDetailTab, CommitsDetailTab, ChangesDetailTab}
+var browserDetailTabs = []detailTabID{fixedDetailTab(DescriptionDetailTab), fixedDetailTab(CommentsDetailTab), fixedDetailTab(CommitsDetailTab), fixedDetailTab(ChangesDetailTab)}
 
-func (program *Program) visibleDetailTabs() []DetailTab {
-	visibleTabs := append([]DetailTab(nil), browserDetailTabs...)
+func (program *Program) visibleDetailTabs() []detailTabID {
+	visibleTabs := append([]detailTabID(nil), browserDetailTabs...)
 	pullRequestKey, ok := program.currentPullRequestDetailKeyForVisibleTabs()
 	if !ok {
 		return visibleTabs
 	}
 	if program.detailState.commitDiffTab.visibleForPullRequestKey(pullRequestKey) {
-		visibleTabs = append(visibleTabs, CommitChangesDetailTab)
+		visibleTabs = append(visibleTabs, fixedDetailTab(CommitChangesDetailTab))
+	}
+	if program.detailState.rawFileTabs.visibleForPullRequestKey(pullRequestKey) {
+		for _, tab := range program.detailState.rawFileTabs.tabs {
+			visibleTabs = append(visibleTabs, rawFileDetailTab(tab.filePath))
+		}
 	}
 	return visibleTabs
+}
+
+// reviewVisibleDetailTabs builds the always-on review tab bar: the first
+// Changes tab, plus one raw tab per open raw file of the review pull request.
+func (program *Program) reviewVisibleDetailTabs() []detailTabID {
+	visibleTabs := []detailTabID{fixedDetailTab(ChangesDetailTab)}
+	key, ok := program.reviewPullRequestDetailKey()
+	if !ok {
+		return visibleTabs
+	}
+	if program.detailState.rawFileTabs.visibleForPullRequestKey(key) {
+		for _, tab := range program.detailState.rawFileTabs.tabs {
+			visibleTabs = append(visibleTabs, rawFileDetailTab(tab.filePath))
+		}
+	}
+	return visibleTabs
+}
+
+func (program *Program) reviewPullRequestDetailKey() (string, bool) {
+	state := program.navigationState.reviewSession
+	if !state.active {
+		return "", false
+	}
+	key := pullRequestDetailKey(state.summary.Repository, state.summary.Number)
+	return key, key != ""
+}
+
+// visibleDetailTabIDs returns the tab list of the current mode, so tab
+// navigation and tab index work in browser and review modes alike.
+func (program *Program) visibleDetailTabIDs() []detailTabID {
+	if program.modeDescriptor().Mode() != ScreenModeBrowser {
+		return program.reviewVisibleDetailTabs()
+	}
+	return program.visibleDetailTabs()
 }
 
 func (program *Program) currentPullRequestSummaryForVisibleTabs() (githubdomain.PullRequest, bool) {
@@ -90,11 +134,11 @@ func (program *Program) currentPullRequestDetailKeyForVisibleTabs() (string, boo
 }
 
 func (program *Program) activeDetailTabIndex() int {
-	return detailTabIndex(program.visibleDetailTabs(), program.detailState.activeTab)
+	return detailTabIndex(program.visibleDetailTabIDs(), program.detailState.activeTab)
 }
 
 func (program *Program) detailTabLabels() []string {
-	visibleTabs := program.visibleDetailTabs()
+	visibleTabs := program.visibleDetailTabIDs()
 	labels := make([]string, 0, len(visibleTabs))
 	for _, tab := range visibleTabs {
 		labels = append(labels, program.detailTabLabel(tab))
@@ -102,10 +146,13 @@ func (program *Program) detailTabLabels() []string {
 	return labels
 }
 
-func (program *Program) detailTabLabel(tab DetailTab) string {
-	label := tab.Label()
+func (program *Program) detailTabLabel(tab detailTabID) string {
+	if tab.isRawFile() {
+		return rawFileTabLabel(tab.rawFilePath)
+	}
+	label := tab.tab.Label()
 
-	switch tab {
+	switch tab.tab {
 	case CommentsDetailTab:
 		activityCount, ok := program.selectedPullRequestDetailActivityCount()
 		if !ok {

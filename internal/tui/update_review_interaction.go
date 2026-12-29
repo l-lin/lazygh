@@ -24,7 +24,7 @@ func (program *Program) applyCommentNavigationOutsideReview(tab DetailTab, messa
 	if program.model == nil || program.model.Focus() != FocusDetailView {
 		return nil
 	}
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != tab {
+	if !program.shouldShowPullRequestDetailTabs() || !program.detailState.activeTab.isFixed(tab) {
 		return nil
 	}
 	summary, ok := program.selectedPullRequestSummaryForDetail()
@@ -42,7 +42,7 @@ func (program *Program) applyCommentNavigationOutsideReview(tab DetailTab, messa
 
 func (program *Program) applyMoveReviewComment(message MsgMoveReviewComment) []Cmd {
 	if !program.reviewModeActive() {
-		if program.detailState.activeTab == ChangesDetailTab {
+		if program.detailState.activeTab.isFixed(ChangesDetailTab) {
 			return program.applyChangesCommentNavigation(message)
 		}
 		return program.applyConversationCommentNavigation(message)

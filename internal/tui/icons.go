@@ -19,6 +19,7 @@ const (
 	iconChecks             = "󰄬"
 	iconApproval           = ""
 	iconFile               = ""
+	iconRawFileTab         = ""
 	iconDirectory          = ""
 	iconCommentCount       = ""
 	iconTeamOwnership      = "󱄭"
@@ -124,6 +125,8 @@ const (
 	actionsPopupOpenPullRequestByURLIcon     = iconPullRequest
 	actionsPopupOpenLinkIcon                 = iconLink
 	actionsPopupDisplayCommitChangesIcon     = iconChanges
+	actionsPopupViewRawFileIcon              = iconFile
+	actionsPopupCloseRawFileTabIcon          = iconDelete
 	actionsPopupWordWrapIcon                 = iconDescription
 	actionsPopupRefreshPullRequestIcon       = iconRefresh
 	actionsPopupReviewApproveIcon            = iconReviewApprove

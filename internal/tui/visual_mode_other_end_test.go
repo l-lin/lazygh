@@ -98,7 +98,7 @@ func TestDetailView_GivenBrowserDetailTabsAndVisualSelection_WhenPressingO_ThenI
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			subject.detailState = subject.detailState.withVisualModeExited()
-			subject.detailState.activeTab = testCase.tab
+			subject.detailState.activeTab = fixedDetailTab(testCase.tab)
 			then_noError(t, subject.refreshDetailView(gui))
 			given_detailCursorOnSegment(t, gui, subject, testCase.segment)
 			detailView, actualErr := gui.View(viewDetailName)

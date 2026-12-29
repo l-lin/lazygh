@@ -42,7 +42,7 @@ func TestBrowserMode_GivenAnExistingCommitDiffTabForTheSameCommit_WhenOpeningAga
 	detailView := given_commitDiffTabOnCommitHeader(t, gui, subject, "● 2222222 newer commit")
 	then_noError(t, subject.displayCommitChangesShortcut(gui, detailView))
 
-	subject.setDetailActiveTab(CommitsDetailTab)
+	subject.setDetailActiveTab(fixedDetailTab(CommitsDetailTab))
 	then_noError(t, subject.afterStateChange(gui))
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "● 2222222 newer commit")
 
@@ -64,7 +64,7 @@ func TestBrowserMode_GivenAnExistingCommitDiffTabForADifferentCommit_WhenOpening
 	detailView := given_commitDiffTabOnCommitHeader(t, gui, subject, "● 2222222 newer commit")
 	then_noError(t, subject.displayCommitChangesShortcut(gui, detailView))
 
-	subject.setDetailActiveTab(CommitsDetailTab)
+	subject.setDetailActiveTab(fixedDetailTab(CommitsDetailTab))
 	then_noError(t, subject.afterStateChange(gui))
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "● 1111111 older commit")
 
@@ -250,7 +250,7 @@ func TestBrowserMode_GivenACommitDiffTabWithCollapsedFiles_WhenOpeningADifferent
 		t.Fatalf("expected the newer commit diff file to collapse before retargeting, actual %q", detailView.Buffer())
 	}
 
-	subject.setDetailActiveTab(CommitsDetailTab)
+	subject.setDetailActiveTab(fixedDetailTab(CommitsDetailTab))
 	then_noError(t, subject.afterStateChange(gui))
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "● 1111111 older commit")
 	then_noError(t, subject.displayCommitChangesShortcut(gui, detailView))

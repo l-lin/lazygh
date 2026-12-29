@@ -25,6 +25,9 @@ type detailReadModel struct {
 	reviewDiffDocument      detailDocument
 	reviewDiffDocumentKnown bool
 
+	rawFileTab      rawFileTab
+	rawFileTabKnown bool
+
 	pullRequestSummary              githubdomain.PullRequest
 	pullRequestSummaryKnown         bool
 	pullRequestDetailResult         pullRequestDetailResult
@@ -56,6 +59,9 @@ type detailReadModel struct {
 }
 
 func (model detailReadModel) identity() string {
+	if model.rawFileTabKnown {
+		return fmt.Sprintf("raw:%s:%s", model.rawFileTab.pullRequestKey, model.rawFileTab.filePath)
+	}
 	if model.reviewSession.isActive() {
 		return model.reviewSession.detailIdentity()
 	}
@@ -82,6 +88,19 @@ func (model detailReadModel) identity() string {
 }
 
 func (model detailReadModel) documentCacheKey() (pullRequestDetailDocumentCacheKey, bool) {
+	if model.rawFileTabKnown {
+		// Loading content changes on every spinner tick; only cache settled tabs.
+		if model.width < 1 || model.rawFileTab.status == rawFileTabLoading {
+			return pullRequestDetailDocumentCacheKey{}, false
+		}
+		return pullRequestDetailDocumentCacheKey{
+			pullRequestKey: model.rawFileTab.pullRequestKey,
+			tab:            DescriptionDetailTab,
+			variant:        "raw:" + model.rawFileTab.filePath,
+			width:          model.width,
+		}, true
+	}
+
 	if model.width < 1 || !model.pullRequestSummaryKnown {
 		return pullRequestDetailDocumentCacheKey{}, false
 	}
@@ -128,6 +147,9 @@ func (model detailReadModel) documentCacheKey() (pullRequestDetailDocumentCacheK
 }
 
 func (model detailReadModel) content() string {
+	if model.rawFileTabKnown {
+		return model.rawFileContent()
+	}
 	if model.reviewSession.isActive() {
 		return model.reviewSession.detailContent()
 	}
@@ -143,7 +165,25 @@ func (model detailReadModel) content() string {
 	return model.fallbackContent()
 }
 
+func (model detailReadModel) rawFileContent() string {
+	tab := model.rawFileTab
+	switch tab.status {
+	case rawFileTabReady:
+		return tab.content
+	case rawFileTabFailed:
+		return tab.errorMessage
+	default:
+		return strings.TrimSpace(model.loadingSpinner)
+	}
+}
+
 func (model detailReadModel) document() detailDocument {
+	if model.rawFileTabKnown {
+		if model.rawFileTab.status == rawFileTabReady {
+			return newRawFileDetailDocument(model.rawFileTab, model.width, model.wordWrapEnabled)
+		}
+		return newDetailDocumentWithWrap(model.rawFileContent(), model.width, model.wordWrapEnabled)
+	}
 	if model.reviewSession.isActive() && !model.reviewSession.showsDescription() && !model.reviewSession.showsStoryChapter() {
 		if model.reviewDiffDocumentKnown {
 			return model.reviewDiffDocument

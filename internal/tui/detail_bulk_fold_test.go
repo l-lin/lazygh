@@ -343,3 +343,21 @@ func given_detailBulkFoldHandlers(t *testing.T, subject *Program) (func(*gocui.G
 	openAllHandler := given_handlerForBinding(t, subject.keybindingSpecs(), viewDetailName, 'R')
 	return prefixHandler, closeAllHandler, openAllHandler
 }
+
+func TestSetAllBrowserDetailFolds_GivenRawFileTabActive_WhenFolding_ThenItChangesNothing(t *testing.T) {
+	// GIVEN
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject := given_browserChangesProgramForRawFileTests(t, gui)
+	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "old line")
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+
+	// WHEN
+	_, ok := subject.setAllBrowserDetailFolds(newDetailDocumentWithWrap("Body 42", 40, false), true)
+
+	// THEN
+	expected := false
+	if ok != expected {
+		t.Fatalf("expected no fold plan for the raw tab %v, actual %v", expected, ok)
+	}
+}

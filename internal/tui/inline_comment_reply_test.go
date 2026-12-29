@@ -86,7 +86,7 @@ func TestActionsPopup_GivenBrowserChangesCursorOnInlineComment_WhenOpening_ThenI
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered inline thread body")
@@ -208,7 +208,7 @@ func TestReplyToInlineComment_GivenBrowserChangesAction_WhenSubmitting_ThenItRef
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered inline thread body")
@@ -549,7 +549,7 @@ func TestReplyToInlineComment_GivenChangesTabSubmit_WhenPostingReply_ThenItKeeps
 	then_noError(t, actualErr)
 	actualErr = subject.openDetail(gui, nil)
 	then_noError(t, actualErr)
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	actualErr = subject.afterStateChange(gui)
 	then_noError(t, actualErr)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "Rendered inline thread body")

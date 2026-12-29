@@ -283,7 +283,7 @@ func TestReviewStore_GivenACachedDiffWithoutTeamOwners_WhenPlanningTheSelectedLo
 	subject.connectedUserLoadStarted = true
 	subject.myPullRequestsLoadStarted = true
 	subject.requestedPullRequestsLoadStarted = true
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	subject.asyncRunner = asyncRunner
 	subject.uiUpdater = immediateUIUpdater{}
 	subject.startupState.appStarted = true

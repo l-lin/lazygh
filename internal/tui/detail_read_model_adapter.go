@@ -16,7 +16,16 @@ func (program *Program) buildDetailReadModel(width int, includeDocumentInputs bo
 		return model
 	}
 
-	model.activeTab = program.detailState.activeTab
+	model.activeTab = program.detailState.activeTab.fixedTabOrZero()
+	// The description pane replaces the tab area, so a raw tab never wins there.
+	// The raw tab must belong to the pull request on screen: the selection can
+	// move to another pull request while a raw tab stays active.
+	if program.detailState.activeTab.isRawFile() && !program.reviewSessionShowsDescription() {
+		if tab, ok := program.rawFileTabFor(program.currentDetailPullRequestKey(), program.detailState.activeTab.rawFilePath); ok {
+			model.rawFileTab = tab
+			model.rawFileTabKnown = true
+		}
+	}
 	model.commitDiffTab = program.detailState.commitDiffTab
 	model.wordWrapEnabled = program.detailWordWrapEnabled()
 	model.loadingSpinner = program.loadingSpinnerFrame()
@@ -116,7 +125,7 @@ func (program *Program) buildDetailReadModel(width int, includeDocumentInputs bo
 
 func (program *Program) currentDetailDocument(view *gocui.View) detailDocument {
 	width := detailReadWidth(view, program.detailState.wrapWidth)
-	if program.reviewModeActive() && !program.reviewSessionShowsDescription() && !program.reviewSessionShowsStoryChapter() {
+	if program.reviewModeActive() && !program.detailState.activeTab.isRawFile() && !program.reviewSessionShowsDescription() && !program.reviewSessionShowsStoryChapter() {
 		if selectedFile, ok := program.selectedReviewSessionDiffFile(); ok {
 			return program.currentReviewDiffDocument(selectedFile, width)
 		}

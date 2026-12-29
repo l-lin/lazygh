@@ -40,7 +40,7 @@ func TestOpenPullRequestByURL_GivenAValidGitHubPRURLBeforeLayout_WhenRendering_T
 	if subject.model.FullscreenPane() != FocusDetailView {
 		t.Fatalf("expected fullscreen pane %v, actual %v", FocusDetailView, subject.model.FullscreenPane())
 	}
-	if subject.detailState.activeTab != DescriptionDetailTab {
+	if !subject.detailState.activeTab.isFixed(DescriptionDetailTab) {
 		t.Fatalf("expected active detail tab %v, actual %v", DescriptionDetailTab, subject.detailState.activeTab)
 	}
 
@@ -94,7 +94,7 @@ func TestOpenPullRequestByURL_GivenAValidGitHubPRURLAfterLayout_WhenOpening_Then
 	if subject.model.PaneLayoutSize() != PaneLayoutFullscreen {
 		t.Fatalf("expected layout size %v, actual %v", PaneLayoutFullscreen, subject.model.PaneLayoutSize())
 	}
-	if subject.detailState.activeTab != DescriptionDetailTab {
+	if !subject.detailState.activeTab.isFixed(DescriptionDetailTab) {
 		t.Fatalf("expected active detail tab %v, actual %v", DescriptionDetailTab, subject.detailState.activeTab)
 	}
 

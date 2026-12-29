@@ -268,6 +268,10 @@ type MsgOpenLinkUnderCursorRequested struct{}
 
 type MsgDisplayCommitChangesRequested struct{}
 
+type MsgViewRawFileRequested struct{}
+
+type MsgCloseRawFileTabRequested struct{}
+
 type MsgOpenLinkUnderCursorResolved struct {
 	Target          Focus
 	URL             string
@@ -437,6 +441,8 @@ func (MsgOpenInlineCommentReplyRequested) isMsg()              {}
 func (MsgToggleInlineCommentResolutionRequested) isMsg()       {}
 func (MsgOpenLinkUnderCursorRequested) isMsg()                 {}
 func (MsgDisplayCommitChangesRequested) isMsg()                {}
+func (MsgViewRawFileRequested) isMsg()                         {}
+func (MsgCloseRawFileTabRequested) isMsg()                     {}
 func (MsgOpenLinkUnderCursorResolved) isMsg()                  {}
 func (MsgOpenPullRequestBuildRunPopupLinkRequested) isMsg()    {}
 func (MsgOpenPullRequestBuildRunPopupLinkResolved) isMsg()     {}

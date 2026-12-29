@@ -127,6 +127,10 @@ type ActionContext struct {
 	ActiveView      ViewState
 	MainView        MainViewResolver
 	ActiveDetailTab DetailTab
+	// ActiveRawFileTab reports that a raw file tab owns the detail pane.
+	// fixedTabOrZero() maps raw tabs onto Description, so consumers that
+	// branch on ActiveDetailTab must reject raw tabs first.
+	ActiveRawFileTab bool
 }
 
 func (context ActionContext) IsReviewContext() bool {
@@ -161,6 +165,9 @@ func (context ActionContext) IsPullRequestContext() bool {
 }
 
 func (context ActionContext) ShowsPullRequestDescription() bool {
+	if context.ActiveRawFileTab {
+		return false
+	}
 	if context.MainView.ContentKind == MainContentKindReviewDescription {
 		return true
 	}
@@ -170,10 +177,11 @@ func (context ActionContext) ShowsPullRequestDescription() bool {
 func (program *Program) actionContext() ActionContext {
 	state := program.screenState()
 	return ActionContext{
-		Mode:            state.Mode,
-		ActiveView:      state.ActiveView(),
-		MainView:        program.mainViewResolver(),
-		ActiveDetailTab: program.detailState.activeTab,
+		Mode:             state.Mode,
+		ActiveView:       state.ActiveView(),
+		MainView:         program.mainViewResolver(),
+		ActiveDetailTab:  program.detailState.activeTab.fixedTabOrZero(),
+		ActiveRawFileTab: program.detailState.activeTab.isRawFile(),
 	}
 }
 

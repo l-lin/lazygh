@@ -113,6 +113,12 @@ func (program *Program) currentContextualActionsPopupActions() []actionsPopupAct
 	if action, ok := program.currentDisplayCommitChangesAction(); ok {
 		navigationActions = append(navigationActions, action)
 	}
+	if action, ok := program.currentViewRawFileAction(); ok {
+		navigationActions = append(navigationActions, action)
+	}
+	if action, ok := program.currentCloseRawFileTabAction(); ok {
+		navigationActions = append(navigationActions, action)
+	}
 	if program.detailCursorActionsAvailable() && program.detailCursorHasLink() {
 		navigationActions = append(navigationActions, program.openLinkUnderCursorActionsPopupAction())
 	}
@@ -338,6 +344,10 @@ func actionsPopupDefaultKeywords(action actionsPopupAction) []string {
 		return []string{"note"}
 	case action.id == "display-commit-changes":
 		return []string{"commit", "diff", "changes"}
+	case action.id == "view-raw-file":
+		return []string{"raw", "content", "file"}
+	case action.id == "close-raw-file-tab":
+		return []string{"tab", "close"}
 	case action.id == "open-link-under-cursor":
 		return []string{"browse", "visit"}
 	case action.id == "toggle-word-wrap":

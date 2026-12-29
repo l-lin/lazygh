@@ -77,7 +77,7 @@ func given_changesNavigationProgram(t *testing.T, gui *gocui.Gui, diff githubcli
 
 	then_noError(t, subject.layout(gui))
 	then_noError(t, subject.openDetail(gui, nil))
-	subject.detailState.activeTab = ChangesDetailTab
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
 	then_noError(t, subject.afterStateChange(gui))
 	return subject
 }

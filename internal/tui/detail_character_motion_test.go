@@ -182,7 +182,7 @@ func TestDetailCharacterMotion_GivenBrowserDetailTabs_WhenPressingForwardFindWit
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			subject.detailState.activeTab = testCase.tab
+			subject.detailState.activeTab = fixedDetailTab(testCase.tab)
 			actualErr = subject.refreshDetailView(gui)
 			then_noError(t, actualErr)
 

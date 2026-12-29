@@ -21,7 +21,7 @@ func (program *Program) toggleDetailWordWrapState() {
 	})
 }
 
-func (program *Program) setDetailActiveTab(tab DetailTab) {
+func (program *Program) setDetailActiveTab(tab detailTabID) {
 	program.updateDetailState(func(state detailStateModel) detailStateModel {
 		return state.withActiveTab(tab)
 	})
@@ -33,7 +33,7 @@ func (program *Program) applyProjectedDetailStateApplication(application project
 	})
 }
 
-func (program *Program) advanceDetailActiveTab(delta int, visibleTabs []DetailTab) {
+func (program *Program) advanceDetailActiveTab(delta int, visibleTabs []detailTabID) {
 	program.updateDetailState(func(state detailStateModel) detailStateModel {
 		return state.withAdvancedActiveTab(delta, visibleTabs)
 	})
@@ -42,7 +42,7 @@ func (program *Program) advanceDetailActiveTab(delta int, visibleTabs []DetailTa
 func (program *Program) openCommitDiffTab(pullRequestKey string, commitOID string, shortLabel string) {
 	program.updateDetailState(func(state detailStateModel) detailStateModel {
 		state = state.withCommitDiffTabOpened(pullRequestKey, commitOID, shortLabel)
-		return state.withActiveTab(CommitChangesDetailTab)
+		return state.withActiveTab(fixedDetailTab(CommitChangesDetailTab))
 	})
 }
 

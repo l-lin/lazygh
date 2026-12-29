@@ -331,6 +331,26 @@ func (program *Program) applyCommitDiffLoaded(message MsgCommitDiffLoaded) {
 	program.invalidatePullRequestDetailDocumentCache()
 }
 
+func (program *Program) applyRawFileLoaded(message MsgRawFileLoaded) {
+	pullRequestKey := strings.TrimSpace(message.PullRequestKey)
+	filePath := strings.TrimSpace(message.FilePath)
+	if pullRequestKey == "" || filePath == "" {
+		return
+	}
+
+	program.updateDetailState(func(state detailStateModel) detailStateModel {
+		if message.Err != nil {
+			return state.withRawFileTabStatus(pullRequestKey, filePath, rawFileTabFailed, "", message.Err.Error())
+		}
+		content := message.Content
+		if strings.ContainsRune(content, 0) {
+			content = rawFileBinaryPlaceholderMessage
+		}
+		return state.withRawFileTabStatus(pullRequestKey, filePath, rawFileTabReady, content, "")
+	})
+	program.invalidatePullRequestDetailDocumentCache()
+}
+
 func (program *Program) applyIssueDetailLoaded(message MsgIssueDetailLoaded) {
 	key := notificationDetailKey(message.Repository, message.Number)
 	program.finishStatusLineOperation(program.issueDetailStatusOperationID(key), message.Err)

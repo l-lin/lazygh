@@ -40,7 +40,7 @@ internal/tui
 
 Two child models now own the hot detail and review transitions:
 
-- `detailStateModel` owns active tab, wrap width, cursor placement, prefix and visual cleanup, viewport sync, search sync, and the single optional browser commit-diff tab state. That tab state records the current PR identity, the selected commit OID, and the short label shown in the tab chrome.
+- `detailStateModel` owns active tab, wrap width, cursor placement, prefix and visual cleanup, viewport sync, search sync, the single optional browser commit-diff tab state, and the raw file tab list. The commit-diff tab state records the current PR identity, the selected commit OID, and the short label shown in the tab chrome. The raw file tab list (`rawFileTabsState`) records one pull-request key plus one entry per open raw file, with a per-tab load status, content, or error message. The list is the session cache and the in-flight tracker; there is no separate raw-file cache.
 - `reviewSessionState` owns lifecycle summary plus file-tree selection and collapsed file or thread state.
 
 Smaller state bags follow the same value-transition rule:
@@ -95,7 +95,15 @@ Inside assemblers, unified diff and file metadata load concurrently. After publi
 
 CODEOWNERS blobs, including confirmed absence, are cached in the production detail service by repository and immutable base commit OID. Each ownership lookup probes the PR's base revision remotely, then fetches the blob at that OID only on a cache miss. Concurrent misses coalesce; failures are not cached. Completed entries are evicted when the session cache reaches 128 entries.
 
+`DetailQueries.GetPullRequestFileContent` returns the full file content at the pull-request head. The production detail service resolves `headRefName` with `gh pr view`, caches it per repository and number, then fetches the content blob and decodes it. Failures are not cached. A missing file maps to `ErrPullRequestFileNotAvailable`. Binary detection stays in the TUI: decoded content with a NUL byte renders a placeholder line.
+
 For the optional browser commit-diff tab, `Update` owns open, retarget, focus, and clear decisions. `commit_diff_commands.go` owns the GitHub fetch only.
+
+Raw file tabs follow the same split. `Update` owns target resolution, open, dedupe, focus, and clear decisions in `raw_file_actions.go`; `raw_file_commands.go` owns the `gh api` content fetch only. A raw tab belongs to one pull-request key, so another pull request hides it without deleting it. Review exit and detail close clear the whole list.
+
+Detail-pane tab identity is the `detailTabID` union: a fixed `DetailTab` value, or a raw tab identified by file path. Fixed tabs keep the historic enum values. `view.TabIndex` is the index of the active tab in the visible tab list, not the enum value.
+
+The detail tab bar has one owner per mode. Browser mode builds `visibleDetailTabs()`; review and story-review modes build `reviewVisibleDetailTabs()`, which always starts with a `Changes` tab and appends the raw tabs of the review pull request. `configureDetailView` reads the program directly for the review tab bar instead of projecting it through `ScreenState`, because review screen state is rebuilt on every document build.
 
 `dispatchRuntimeMessage(...)` is the explicit shell bridge for runtime entrypoints that need `Update` plus `afterStateChange()`. `executeRuntimeMessage(...)` is the low-level shell bridge for command/runtime re-entry that should apply a message without another post-update pass. `dispatchAsyncMessage()` still hops worker results back onto the UI thread.
 
@@ -113,7 +121,7 @@ PR Markdown records Mermaid requests in the session image store. After image pla
 
 The render layer is mostly read-only now. Expensive document building and cache mutation live outside the render entrypoints. Detail and build-popup cursor or search clamping now runs through the explicit pre-render shell-sync seam `syncViewShellState(...)`, while `prepareViewRenderState(...)` stays read-only.
 
-`detailReadModel` now handles two browser diff surfaces. The normal `Changes` tab reads the pull-request diff cache. The optional commit-diff tab reads its own commit-diff cache, renders through the same review-diff document pipeline, and stays read-only.
+`detailReadModel` now handles three detail surfaces. The normal `Changes` tab reads the pull-request diff cache. The optional commit-diff tab reads its own commit-diff cache, renders through the same review-diff document pipeline, and stays read-only. An active raw file tab wins over both, and over an active review diff, and renders plain file content or a loading, error, or binary placeholder line through the same document pipeline.
 
 `refreshViews()` uses a short-lived read cache for presenters, popup actions, the keybinding catalog, and review-session read models. Layout stores formatted pane footers and status key hints in their frames. Renderers use that text without formatting it again.
 
@@ -147,6 +155,7 @@ Shell work now lives behind explicit command files.
 - `pull_request_refresh_probe.go`: scheduled remote-summary probes and typed results for pasted PRs and the active review
 - `workflow_pull_request_detail_commands.go`: pull-request detail and diff load, cache hydration, and diff team-owner enrichment
 - `commit_diff_commands.go`: single-commit diff load for the optional browser commit-diff tab
+- `raw_file_commands.go`: raw file content load for the optional raw file tabs
 - `workflow_notification_commands.go`: notifications plus issue and release detail loads
 - `workflow_detail_image_commands.go`: markdown HTML, GitHub auth-token lookup for private image fetches, and detail-image loads
 - `cmd_actions_popup_async_requests.go`: actions-popup async transport

@@ -25,6 +25,7 @@ type DetailQueries interface {
 	GetPullRequestDiff(repository string, number int) (githubdomain.PullRequestDiff, error)
 	GetCommitDiff(repository string, commitOID string) (githubdomain.CommitDiff, error)
 	GetPullRequestFileTeamOwners(repository string, number int, filePaths []string) (map[string][]string, error)
+	GetPullRequestFileContent(repository string, number int, filePath string) (string, error)
 }
 
 // PullRequestRefreshQueries shares enrichment across queued reads until all release it.

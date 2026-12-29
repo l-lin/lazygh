@@ -16,8 +16,9 @@ type startupStateModel struct {
 type detailStateModel struct {
 	wrapWidth        int
 	wordWrapDisabled bool
-	activeTab        DetailTab
+	activeTab        detailTabID
 	commitDiffTab    commitDiffTabState
+	rawFileTabs      rawFileTabsState
 	lastIdentity     string
 	viewState        detailViewState
 }

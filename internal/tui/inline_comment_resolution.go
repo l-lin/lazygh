@@ -111,7 +111,7 @@ func (program *Program) selectedBrowserInlineCommentThreadActionTarget() (pullRe
 		return pullRequestReviewThreadActionTarget{}, false
 	}
 
-	switch program.detailState.activeTab {
+	switch program.detailState.activeTab.fixedTabOrZero() {
 	case CommentsDetailTab:
 		return program.selectedBrowserCommentsInlineCommentThreadActionTarget()
 	case ChangesDetailTab:
@@ -221,13 +221,13 @@ func (program *Program) currentInlineCommentResolutionCollapsed(target pullReque
 	switch {
 	case program.reviewModeActive() && !program.reviewSessionShowsDescription() && !program.reviewSessionShowsStoryChapter():
 		return reviewDiffThreadCollapsed(reviewDiffThread{ID: target.threadID, IsResolved: defaultCollapsed}, program.navigationState.reviewSession.collapsedThreadIDs), true
-	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == CommentsDetailTab:
+	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(CommentsDetailTab):
 		sectionID := browserConversationThreadSectionID(target.repository, target.number, target.threadID)
 		if sectionID == "" {
 			return false, false
 		}
 		return program.browserDetailSectionCollapsed(sectionID, defaultCollapsed), true
-	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == ChangesDetailTab:
+	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(ChangesDetailTab):
 		sectionID := browserChangesThreadSectionIDByIdentity(target.repository, target.number, target.threadID)
 		if sectionID == "" {
 			return false, false
@@ -244,9 +244,9 @@ func (program *Program) applyInlineCommentResolutionCollapsed(target pullRequest
 		program.setReviewSessionThreadCollapsed(target.threadID, collapsed)
 		program.invalidateReviewDiffRenderCache()
 		return true
-	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == CommentsDetailTab:
+	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(CommentsDetailTab):
 		return program.setBrowserDetailSectionCollapsed(browserConversationThreadSectionID(target.repository, target.number, target.threadID), collapsed)
-	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == ChangesDetailTab:
+	case program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(ChangesDetailTab):
 		return program.setBrowserDetailSectionCollapsed(browserChangesThreadSectionIDByIdentity(target.repository, target.number, target.threadID), collapsed)
 	default:
 		return false

@@ -72,6 +72,9 @@ func (program *Program) routeAsyncLoadResultsAndTimerTicks(msg Msg) updateResult
 	case MsgCommitDiffLoaded:
 		program.applyCommitDiffLoaded(actual)
 		return handledUpdate(nil)
+	case MsgRawFileLoaded:
+		program.applyRawFileLoaded(actual)
+		return handledUpdate(nil)
 	case MsgIssueDetailLoaded:
 		program.applyIssueDetailLoaded(actual)
 		return handledUpdate(nil)

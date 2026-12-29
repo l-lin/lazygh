@@ -45,5 +45,5 @@ func (program *Program) shouldLoadPullRequestDiffTeamOwners() bool {
 	if program.reviewModeActive() {
 		return true
 	}
-	return program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == ChangesDetailTab
+	return program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(ChangesDetailTab)
 }

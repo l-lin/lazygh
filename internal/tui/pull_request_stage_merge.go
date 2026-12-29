@@ -81,7 +81,7 @@ func (program *Program) pullRequestStateMutationVisible() bool {
 	case FocusPullRequestsView:
 		return true
 	case FocusDetailView:
-		return program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab == DescriptionDetailTab
+		return program.shouldShowPullRequestDetailTabs() && program.detailState.activeTab.isFixed(DescriptionDetailTab)
 	default:
 		return false
 	}

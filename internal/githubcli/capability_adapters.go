@@ -212,6 +212,10 @@ func (adapter *PullRequestDetailAdapter) GetPullRequestFileTeamOwners(repository
 	return adapter.service.GetPullRequestFileTeamOwners(repository, number, filePaths)
 }
 
+func (adapter *PullRequestDetailAdapter) GetPullRequestFileContent(repository string, number int, filePath string) (string, error) {
+	return adapter.service.GetPullRequestFileContent(repository, number, filePath)
+}
+
 func (adapter *PullRequestMutationAdapter) CommentOnPullRequest(repository string, number int, body string) error {
 	return adapter.service.CommentOnPullRequest(repository, number, body)
 }

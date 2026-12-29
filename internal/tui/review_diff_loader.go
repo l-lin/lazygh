@@ -24,7 +24,7 @@ func (program *Program) selectedPullRequestSummaryForDiff() (githubdomain.PullRe
 		}
 		return summary, true
 	}
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab != ChangesDetailTab {
+	if !program.shouldShowPullRequestDetailTabs() || !program.detailState.activeTab.isFixed(ChangesDetailTab) {
 		return githubdomain.PullRequest{}, false
 	}
 

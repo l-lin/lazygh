@@ -115,30 +115,30 @@ func TestReviewSessionState_GivenLifecycleAndSummaryTransitions_WhenUpdating_The
 }
 
 func TestDetailStateModel_GivenActiveTabTransitions_WhenUpdating_ThenItReturnsUpdatedCopiesWithoutMutatingTheOriginal(t *testing.T) {
-	subject := detailStateModel{activeTab: CommentsDetailTab, wrapWidth: 72}
+	subject := detailStateModel{activeTab: fixedDetailTab(CommentsDetailTab), wrapWidth: 72}
 
-	selected := subject.withActiveTab(CommitsDetailTab)
+	selected := subject.withActiveTab(fixedDetailTab(CommitsDetailTab))
 	projected := subject.withProjectedScreenStateApplication(projectedScreenStateApplication{hasDetailTab: true, activeDetailTabIndex: 3}, browserDetailTabs)
 	advancedForward := subject.withAdvancedActiveTab(1, browserDetailTabs)
 	advancedBackward := subject.withAdvancedActiveTab(-1, browserDetailTabs)
 	unchanged := subject.withProjectedScreenStateApplication(projectedScreenStateApplication{}, browserDetailTabs)
 
-	if actual := selected.activeTab; actual != CommitsDetailTab {
+	if actual := selected.activeTab; !actual.isFixed(CommitsDetailTab) {
 		t.Fatalf("expected selected active tab %v, actual %v", CommitsDetailTab, actual)
 	}
-	if actual := projected.activeTab; actual != ChangesDetailTab {
+	if actual := projected.activeTab; !actual.isFixed(ChangesDetailTab) {
 		t.Fatalf("expected projected active tab %v, actual %v", ChangesDetailTab, actual)
 	}
-	if actual := advancedForward.activeTab; actual != CommitsDetailTab {
+	if actual := advancedForward.activeTab; !actual.isFixed(CommitsDetailTab) {
 		t.Fatalf("expected forward advanced active tab %v, actual %v", CommitsDetailTab, actual)
 	}
-	if actual := advancedBackward.activeTab; actual != DescriptionDetailTab {
+	if actual := advancedBackward.activeTab; !actual.isFixed(DescriptionDetailTab) {
 		t.Fatalf("expected backward advanced active tab %v, actual %v", DescriptionDetailTab, actual)
 	}
-	if actual := unchanged.activeTab; actual != CommentsDetailTab {
+	if actual := unchanged.activeTab; !actual.isFixed(CommentsDetailTab) {
 		t.Fatalf("expected unchanged active tab %v, actual %v", CommentsDetailTab, actual)
 	}
-	if actual := subject.activeTab; actual != CommentsDetailTab {
+	if actual := subject.activeTab; !actual.isFixed(CommentsDetailTab) {
 		t.Fatalf("expected the original active tab %v, actual %v", CommentsDetailTab, actual)
 	}
 	if actual := subject.wrapWidth; actual != 72 {
