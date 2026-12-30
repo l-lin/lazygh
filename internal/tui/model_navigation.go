@@ -55,15 +55,39 @@ func (model *Model) adjustNotificationSelection(change int) {
 	model.selectedNotificationIndex = adjustSelection(model.selectedNotificationIndex, len(model.notifications), change)
 }
 
-func adjustVisibleSelection(selectedIndex int, visibleIndexes []int, change int) int {
+// visiblePosition resolves the selection to a position in the visible list.
+// A selection missing from the list counts as position 0.
+func visiblePosition(selectedIndex int, visibleIndexes []int) (int, bool) {
 	if len(visibleIndexes) == 0 {
+		return 0, false
+	}
+	return max(indexOfInt(visibleIndexes, selectedIndex), 0), true
+}
+
+func adjustVisibleSelection(selectedIndex int, visibleIndexes []int, change int) int {
+	position, ok := visiblePosition(selectedIndex, visibleIndexes)
+	if !ok {
 		return selectedIndex
 	}
 
-	visibleSelectionIndex := max(indexOfInt(visibleIndexes, selectedIndex), 0)
+	position = clampIndex(position+change, len(visibleIndexes))
+	return visibleIndexes[position]
+}
 
-	visibleSelectionIndex = clampIndex(visibleSelectionIndex+change, len(visibleIndexes))
-	return visibleIndexes[visibleSelectionIndex]
+// Like adjustVisibleSelection, but wraps around the ends instead of clamping.
+// Only the actions popup single-step moves use it; page moves and other lists clamp.
+func adjustVisibleSelectionWrap(selectedIndex int, visibleIndexes []int, change int) int {
+	position, ok := visiblePosition(selectedIndex, visibleIndexes)
+	if !ok {
+		return selectedIndex
+	}
+
+	// wrap into [0, len) so a single step past an end lands on the opposite end
+	wrapped := (position + change) % len(visibleIndexes)
+	if wrapped < 0 {
+		wrapped += len(visibleIndexes)
+	}
+	return visibleIndexes[wrapped]
 }
 
 func adjustSelection(selectedIndex int, itemCount int, change int) int {

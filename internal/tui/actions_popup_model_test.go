@@ -49,13 +49,56 @@ func TestActionsPopupState_GivenFilteredIndexes_WhenMovingSelection_ThenItMovesW
 	}
 
 	subject.MoveActionsPopupSelectionDown()
-	if subject.ActionsPopupSelectedActionIndex() != 4 {
-		t.Fatalf("expected selected action index to stay at 4, actual %d", subject.ActionsPopupSelectedActionIndex())
+	if subject.ActionsPopupSelectedActionIndex() != 2 {
+		t.Fatalf("expected selection to wrap to filtered index 2, actual %d", subject.ActionsPopupSelectedActionIndex())
 	}
 
 	subject.MoveActionsPopupSelectionUp()
-	if subject.ActionsPopupSelectedActionIndex() != 3 {
-		t.Fatalf("expected selected action index 3 after moving up, actual %d", subject.ActionsPopupSelectedActionIndex())
+	if subject.ActionsPopupSelectedActionIndex() != 4 {
+		t.Fatalf("expected selection to wrap to filtered index 4, actual %d", subject.ActionsPopupSelectedActionIndex())
+	}
+}
+
+func TestActionsPopupState_GivenAllActions_WhenMovingDownPastTheLast_ThenItWrapsToTheFirst(t *testing.T) {
+	subject := given_model()
+	subject.OpenActionsPopup(3)
+
+	for range 3 {
+		subject.MoveActionsPopupSelectionDown()
+	}
+
+	expected := 0
+	actual := subject.ActionsPopupSelectedActionIndex()
+	if actual != expected {
+		t.Fatalf("expected selected action index %d after wrapping past the end, actual %d", expected, actual)
+	}
+}
+
+func TestActionsPopupState_GivenAllActions_WhenMovingUpPastTheFirst_ThenItWrapsToTheLast(t *testing.T) {
+	subject := given_model()
+	subject.OpenActionsPopup(3)
+
+	subject.MoveActionsPopupSelectionUp()
+
+	expected := 2
+	actual := subject.ActionsPopupSelectedActionIndex()
+	if actual != expected {
+		t.Fatalf("expected selected action index %d after wrapping past the start, actual %d", expected, actual)
+	}
+}
+
+func TestActionsPopupState_GivenNoFilteredMatches_WhenMovingSelection_ThenItKeepsTheSelectionUnchanged(t *testing.T) {
+	subject := given_model()
+	subject.OpenActionsPopup(3)
+	subject.UpdateActionsPopupSearch("none", []int{})
+
+	subject.MoveActionsPopupSelectionDown()
+	subject.MoveActionsPopupSelectionUp()
+
+	expected := 0
+	actual := subject.ActionsPopupSelectedActionIndex()
+	if actual != expected {
+		t.Fatalf("expected selected action index to stay at %d, actual %d", expected, actual)
 	}
 }
 

@@ -81,7 +81,7 @@ func (model *Model) MoveActionsPopupSelectionDown() {
 		return
 	}
 
-	model.actionsPopup.selectedActionIndex = adjustVisibleSelection(model.actionsPopup.selectedActionIndex, model.actionsPopup.filteredActionIndexes, 1)
+	model.actionsPopup.selectedActionIndex = adjustVisibleSelectionWrap(model.actionsPopup.selectedActionIndex, model.actionsPopup.filteredActionIndexes, 1)
 }
 
 func (model *Model) MoveActionsPopupSelectionUp() {
@@ -89,7 +89,7 @@ func (model *Model) MoveActionsPopupSelectionUp() {
 		return
 	}
 
-	model.actionsPopup.selectedActionIndex = adjustVisibleSelection(model.actionsPopup.selectedActionIndex, model.actionsPopup.filteredActionIndexes, -1)
+	model.actionsPopup.selectedActionIndex = adjustVisibleSelectionWrap(model.actionsPopup.selectedActionIndex, model.actionsPopup.filteredActionIndexes, -1)
 }
 
 func (model *Model) PageActionsPopupDown(pageSize int) {
