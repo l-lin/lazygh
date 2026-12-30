@@ -360,7 +360,7 @@ func TestReviewMode_GivenTheSelectedFileDiff_WhenRendering_ThenViewZeroUsesDiffC
 	then_viewLineSegmentHasForegroundColor(t, gui, viewDetailName, hunkHeaderLineIndex, "@@ -1,2 +1,3 @@", given_themeColorHex(t, theme.DiffHunkHeaderHex), "review diff hunk header")
 
 	contextLineIndex := given_viewLineIndexContaining(t, detailView, "context")
-	then_viewLineSegmentHasForegroundColor(t, gui, viewDetailName, contextLineIndex, "1 : 1 │", given_themeColorHex(t, theme.DiffLineNumberHex), "review diff line numbers")
+	then_viewLineSegmentHasForegroundColor(t, gui, viewDetailName, contextLineIndex, "1:1│", given_themeColorHex(t, theme.DiffLineNumberHex), "review diff line numbers")
 
 	deletionLineIndex := given_viewLineIndexContaining(t, detailView, "old line")
 	then_viewLineSegmentHasForegroundColor(t, gui, viewDetailName, deletionLineIndex, "old line", given_themeColorHex(t, theme.ActiveTextHex), "review diff deletion text")

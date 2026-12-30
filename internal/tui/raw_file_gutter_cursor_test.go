@@ -21,8 +21,8 @@ func TestDetailReadModel_GivenGoRawFileTab_WhenBuildingDocument_ThenItStoresTheL
 	if actualPrefix == "" {
 		t.Fatal("expected a raw file gutter prefix")
 	}
-	if !strings.HasSuffix(actualPrefix, " │ ") {
-		t.Fatalf("expected raw gutter prefix to end with %q, actual %q", " │ ", actualPrefix)
+	if !strings.HasSuffix(actualPrefix, "│") {
+		t.Fatalf("expected raw gutter prefix to end with %q, actual %q", "│", actualPrefix)
 	}
 	if !strings.Contains(actualPrefix, "3") {
 		t.Fatalf("expected raw gutter prefix to hold line number 3, actual %q", actualPrefix)

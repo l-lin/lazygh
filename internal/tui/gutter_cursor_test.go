@@ -26,8 +26,8 @@ func TestReviewDiffDetailDocument_GivenRenderedDiffRows_WhenBuildingTheDocument_
 	if actualPrefix == "-old line" {
 		t.Fatalf("expected the gutter prefix to stay outside the selectable text, actual %q", actualPrefix)
 	}
-	if !strings.HasSuffix(actualPrefix, "│ ") {
-		t.Fatalf("expected diff gutter prefix to end with %q, actual %q", "│ ", actualPrefix)
+	if !strings.HasSuffix(actualPrefix, "│") {
+		t.Fatalf("expected diff gutter prefix to end with %q, actual %q", "│", actualPrefix)
 	}
 	rowIndex := document.lineStartRows[lineIndex]
 	if actual := document.rowSelectionText(rowIndex, rowIndex); actual != "-old line" {

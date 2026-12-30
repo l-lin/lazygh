@@ -43,7 +43,7 @@ func renderDiffPreviewLine(path string, previewLine diffPreviewLine, numberWidth
 func diffPreviewLinePrefixText(previewLine diffPreviewLine, numberWidth int) string {
 	leftLine := diffPreviewLineNumberText(previewLine.leftLine, numberWidth)
 	rightLine := diffPreviewLineNumberText(previewLine.rightLine, numberWidth)
-	return fmt.Sprintf("%s : %s │ ", leftLine, rightLine)
+	return fmt.Sprintf("%s:%s│", leftLine, rightLine)
 }
 
 func diffPreviewLineNumberText(lineNumber int, width int) string {

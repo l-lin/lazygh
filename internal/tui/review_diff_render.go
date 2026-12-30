@@ -31,7 +31,7 @@ type reviewDiffRenderedRow struct {
 	Thread           *reviewDiffThread
 	Comment          *githubdomain.PullRequestComment
 	// GutterRailColumns is the visible width of the gutter rail prefix
-	// (indent spaces + '│ '), or 0 when the row carries no rail.
+	// (indent spaces + '│'), or 0 when the row carries no rail.
 	GutterRailColumns int
 }
 
@@ -282,11 +282,11 @@ func renderReviewDiffThreadRowsForViewer(thread reviewDiffThread, renderer Markd
 func renderReviewDiffThreadRowsForViewerWithWordWrap(thread reviewDiffThread, renderer MarkdownRenderer, width int, wordWrapEnabled bool, numberWidth int, collapsed bool, connectedUserLogin string) []reviewDiffRenderedRow {
 	rows := make([]reviewDiffRenderedRow, 0, len(thread.Comments)*8)
 	threadIndent := reviewDiffThreadIndentWidth(numberWidth, width)
-	// The indented layout spends threadIndent columns on the gutter plus 2 on
+	// The indented layout spends threadIndent columns on the gutter plus 1 on
 	// the rail. The narrow fallback keeps the historical width behavior.
 	threadWidth := effectiveMarkdownWidth(width)
 	if threadIndent > 0 {
-		threadWidth = width - threadIndent - 2
+		threadWidth = width - threadIndent - 1
 	}
 	threadCopy := thread
 	suggestionContext := pullRequestInlineCommentFromReviewDiffThread(thread)
@@ -320,11 +320,11 @@ func renderReviewDiffThreadRowsForViewerWithWordWrap(thread reviewDiffThread, re
 const minimumInlineThreadBoxWidth = 44
 
 // reviewDiffThreadIndentWidth aligns the thread block with the '│' separator
-// of diff lines: [numberWidth][" : "][numberWidth][" │ "]... puts '│' at
-// column 2*numberWidth+4. Panes too narrow to give the box a usable width
+// of diff lines: [numberWidth][":"][numberWidth] puts '│' at column
+// 2*numberWidth. Panes too narrow to give the box a usable width
 // after the rail fall back to the full-width layout (indent 0).
 func reviewDiffThreadIndentWidth(numberWidth int, paneWidth int) int {
-	separatorColumn := 2*numberWidth + 4
+	separatorColumn := 2 * numberWidth
 	if paneWidth-separatorColumn-2 < minimumInlineThreadBoxWidth {
 		return 0
 	}
@@ -332,17 +332,17 @@ func reviewDiffThreadIndentWidth(numberWidth int, paneWidth int) int {
 }
 
 // reviewDiffThreadBlockRows prefixes every row with the gutter rail: indent
-// spaces plus a dim '│ ' that aligns with the '│' separator of the diff
+// spaces plus a dim '│' that aligns with the '│' separator of the diff
 // lines, so the block hangs visually from the diff. Indent 0 means the
 // full-width fallback and keeps the rows untouched.
 func reviewDiffThreadBlockRows(rows []reviewDiffRenderedRow, indentWidth int) []reviewDiffRenderedRow {
 	if indentWidth <= 0 {
 		return rows
 	}
-	rail := strings.Repeat(" ", indentWidth) + styleText("│ ", foregroundColorEscape(theme.DiffHunkHeaderHex))
+	rail := strings.Repeat(" ", indentWidth) + styleText("│", foregroundColorEscape(theme.DiffHunkHeaderHex))
 	for rowIndex := range rows {
 		rows[rowIndex].Text = rail + rows[rowIndex].Text
-		rows[rowIndex].GutterRailColumns = indentWidth + 2
+		rows[rowIndex].GutterRailColumns = indentWidth + 1
 	}
 	return rows
 }
@@ -398,7 +398,7 @@ func renderReviewDiffHunkHeader(header string) string {
 func renderReviewDiffLine(path string, line reviewDiffLine, numberWidth int, changedRanges []styledRuneRange, syntaxHighlightEnabled bool) string {
 	numberPrefix := foregroundColorEscape(theme.DiffLineNumberHex)
 	prefix := styleText(
-		fmt.Sprintf("%s : %s │ ", diffPreviewLineNumberText(line.LeftLine, numberWidth), diffPreviewLineNumberText(line.RightLine, numberWidth)),
+		fmt.Sprintf("%s:%s│", diffPreviewLineNumberText(line.LeftLine, numberWidth), diffPreviewLineNumberText(line.RightLine, numberWidth)),
 		numberPrefix,
 	)
 	contentPrefix := ""

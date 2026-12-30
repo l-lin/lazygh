@@ -11,9 +11,9 @@ import (
 // gutter is a non-selectable prefix, so the cursor, selection, and search stay
 // inside the file body, like in the diff view:
 //
-//	line = "  3 │ func main() {}"
-//	        \____/   \_________/
-//	        prefix      body
+//	line = "3│func main() {}"
+//	        \_/\______
+//	        prefix body
 func newRawFileDetailDocument(tab rawFileTab, width int, wrap bool) detailDocument {
 	content := tab.content
 	// Huge files skip tree-sitter, matching the diff view line-count threshold.
@@ -26,8 +26,8 @@ func newRawFileDetailDocument(tab rawFileTab, width int, wrap bool) detailDocume
 	gutterColor := foregroundColorEscape(theme.DiffLineNumberHex)
 	lines := make([]detailDocumentLine, 0, len(bodyLines))
 	for index, body := range bodyLines {
-		// Build the prefix directly; parseStyledTextLines would trim the trailing space.
-		gutterRunes := []rune(fmt.Sprintf("%*d │ ", numberWidth, index+1))
+		// Build the prefix directly; parseStyledTextLines trims whitespace at parse time.
+		gutterRunes := []rune(fmt.Sprintf("%*d│", numberWidth, index+1))
 		gutter := styledTextLine{runes: gutterRunes, stylePrefixes: make([]string, len(gutterRunes))}
 		for gutterIndex := range gutter.stylePrefixes {
 			gutter.stylePrefixes[gutterIndex] = gutterColor

@@ -308,7 +308,7 @@ func given_commentBoxInnerRuneRange(t *testing.T, line string) (int, int) {
 	return leftBorderIndex + borderOffset, rightBorderIndex + borderOffset
 }
 
-// given_stripGutterRailPrefix removes the gutter rail (indent spaces + '│ ')
+// given_stripGutterRailPrefix removes the gutter rail (indent spaces + '│')
 // from a rendered line. Rendered rows carry the diff gutter color escape
 // before the bar; view buffers keep styles outside the text, so on an
 // ANSI-free line with rail + left border + right border (3 bars) also match
@@ -322,9 +322,8 @@ func given_stripGutterRailPrefix(line string) string {
 	}
 	for _, bar := range bars {
 		if barIndex := strings.Index(line, bar); barIndex > 0 && strings.TrimLeft(line[:barIndex], " ") == "" {
-			if afterBar := line[barIndex+len(bar):]; strings.HasPrefix(afterBar, " ") {
-				return afterBar[1:]
-			}
+			afterBar := line[barIndex+len(bar):]
+			return strings.TrimPrefix(afterBar, " ")
 		}
 	}
 	return line

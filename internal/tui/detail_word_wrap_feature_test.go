@@ -221,10 +221,10 @@ func TestLayout_GivenCommentsTabWithALongInlineCommentDiffAndEnabledWordWrap_Whe
 	firstRowIndex := document.lineStartRows[lineIndex]
 	firstRowText := given_visibleDetailRowText(document, document.rows[firstRowIndex])
 	secondRowText := given_visibleDetailRowText(document, document.rows[firstRowIndex+1])
-	if !strings.Contains(firstRowText, "43 :    │ commentsdiffwrap") {
+	if !strings.Contains(firstRowText, "43:  │commentsdiffwrap") {
 		t.Fatalf("expected the first wrapped row to keep the visible diff gutter, actual %q", firstRowText)
 	}
-	if strings.Contains(secondRowText, "43 :") {
+	if strings.Contains(secondRowText, "43:") {
 		t.Fatalf("expected the continuation row to drop the repeated line numbers, actual %q", secondRowText)
 	}
 	if !strings.Contains(secondRowText, "│") {

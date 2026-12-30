@@ -24,7 +24,7 @@ func TestNewRawFileDetailDocument_GivenTwelveLines_WhenBuilding_ThenItNumbersEve
 		t.Fatalf("expected %d lines, actual %d", len(lines), actual.lineCount())
 	}
 	for index := range lines {
-		expectedGutter := fmt.Sprintf("%2d │ ", index+1)
+		expectedGutter := fmt.Sprintf("%2d│", index+1)
 		actualGutter := string(actual.prefixLines[index].runes)
 		if actualGutter != expectedGutter {
 			t.Fatalf("expected gutter %q for line %d, actual %q", expectedGutter, index+1, actualGutter)
@@ -109,8 +109,8 @@ func TestNewRawFileDetailDocument_GivenEmptyContent_WhenBuilding_ThenItShowsOneN
 	if actual.lineCount() != 1 {
 		t.Fatalf("expected 1 line, actual %d", actual.lineCount())
 	}
-	if actualGutter := string(actual.prefixLines[0].runes); actualGutter != "1 │ " {
-		t.Fatalf("expected gutter %q, actual %q", "1 │ ", actualGutter)
+	if actualGutter := string(actual.prefixLines[0].runes); actualGutter != "1│" {
+		t.Fatalf("expected gutter %q, actual %q", "1│", actualGutter)
 	}
 	if len(actual.lines[0]) != 0 {
 		t.Fatalf("expected an empty body, actual %q", string(actual.lines[0]))
@@ -128,8 +128,8 @@ func TestNewRawFileDetailDocument_GivenTrailingNewline_WhenBuilding_ThenItNumber
 	if actual.lineCount() != 2 {
 		t.Fatalf("expected 2 lines, actual %d", actual.lineCount())
 	}
-	if actualGutter := string(actual.prefixLines[1].runes); actualGutter != "2 │ " {
-		t.Fatalf("expected gutter %q, actual %q", "2 │ ", actualGutter)
+	if actualGutter := string(actual.prefixLines[1].runes); actualGutter != "2│" {
+		t.Fatalf("expected gutter %q, actual %q", "2│", actualGutter)
 	}
 }
 

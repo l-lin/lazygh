@@ -31,28 +31,28 @@ func then_stripAnsiSequences(text string) string {
 }
 
 // given_stripGutterRail removes the ANSI codes, the block indent, and one
-// '│ ' gutter rail from a rendered line, so tests can check the reply box
+// '│' gutter rail from a rendered line, so tests can check the reply box
 // geometry underneath.
 func given_stripGutterRail(line string) string {
-	return strings.TrimPrefix(strings.TrimLeft(then_stripAnsiSequences(line), " "), "│ ")
+	return strings.TrimPrefix(strings.TrimLeft(then_stripAnsiSequences(line), " "), "│")
 }
 
 func TestRenderReviewDiffThreadRows_GivenNumberWidth_WhenRendering_ThenEveryRowStartsAtTheSeparatorColumn(t *testing.T) {
 	// GIVEN a thread, a pane width of 60, and a diff gutter numberWidth of 3
 	width := 60
 	numberWidth := 3
-	indent := strings.Repeat(" ", 2*numberWidth+4)
+	indent := strings.Repeat(" ", 2*numberWidth)
 
 	// WHEN rendering the thread rows
 	actualRows := renderReviewDiffThreadRowsForViewerWithWordWrap(given_threadIndentThread(), nil, width, true, numberWidth, false, "")
 
 	// THEN every row carries the gutter rail at the '│' separator column
-	// (2*3+4=10 spaces + a dim '│ ' rail) colored with the diff gutter color,
+	// (2*3=6 spaces + a dim '│' rail) colored with the diff gutter color,
 	// AND the comment box reaches the right pane edge.
 	if len(actualRows) == 0 {
 		t.Fatal("expected rendered thread rows")
 	}
-	railPrefix := indent + "│ "
+	railPrefix := indent + "│"
 	for rowIndex, actualRow := range actualRows {
 		if !strings.HasPrefix(then_stripAnsiSequences(actualRow.Text), railPrefix) {
 			t.Fatalf("row %d: expected rail prefix %q, actual %q", rowIndex, railPrefix, then_stripAnsiSequences(actualRow.Text))
@@ -120,14 +120,14 @@ func TestBuildReviewDiffRenderedRows_GivenThreadWithoutVisibleDiffContext_WhenRe
 		}},
 	}
 	numberWidth := reviewDiffLineNumberWidth(file.Hunks)
-	indent := strings.Repeat(" ", 2*numberWidth+4)
+	indent := strings.Repeat(" ", 2*numberWidth)
 
 	// WHEN building the rendered rows
 	actualRows := buildReviewDiffRenderedRows(file, nil, 60)
 
 	// THEN the note row and the thread rows carry the gutter rail at the file gutter.
 	noteFound := false
-	railPrefix := indent + "│ "
+	railPrefix := indent + "│"
 	for rowIndex, actualRow := range actualRows {
 		if actualRow.Kind == reviewDiffRenderedRowKindNote && strings.Contains(actualRow.Text, "Inline discussion without visible diff context.") {
 			noteFound = true

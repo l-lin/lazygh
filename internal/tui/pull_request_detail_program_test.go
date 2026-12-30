@@ -335,7 +335,7 @@ func TestLayout_GivenPullRequestChanges_WhenRendering_ThenTheBrowserChangesTabLo
 	detailView, actualErr := gui.View(viewDetailName)
 	then_noError(t, actualErr)
 	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (0)", CommitsDetailTab.Label() + " (0)", ChangesDetailTab.Label()}, 3)
-	for _, expected := range []string{"internal/tui/render.go", "@@ -42,2 +42,2 @@", "42 : 42 │  context line", "43 :    │ -old line", "   : 43 │ +new line", "Rendered inline thread body"} {
+	for _, expected := range []string{"internal/tui/render.go", "@@ -42,2 +42,2 @@", "42:42│ context line", "43:  │-old line", "  :43│+new line", "Rendered inline thread body"} {
 		if !strings.Contains(detailView.Buffer(), expected) {
 			t.Fatalf("expected the changes tab to contain %q, actual %q", expected, detailView.Buffer())
 		}
@@ -1138,12 +1138,12 @@ func TestBrowserMode_GivenInlineThreadConversations_WhenRendering_ThenItCollapse
 	if !strings.Contains(detailView.Buffer(), "Rendered active thread body") {
 		t.Fatalf("expected unresolved threads to stay visible, actual %q", detailView.Buffer())
 	}
-	for _, expected := range []string{"@@ -56,6 +56,7 @@", "56 : 56 │ one", "57 : 57 │ two", "58 : 58 │ three", "59 : 59 │ four", "60 :    │ old value", "   : 60 │ new value"} {
+	for _, expected := range []string{"@@ -56,6 +56,7 @@", "56:56│one", "57:57│two", "58:58│three", "59:59│four", "60:  │old value", "  :60│new value"} {
 		if !strings.Contains(detailView.Buffer(), expected) {
 			t.Fatalf("expected the browser conversations tab to keep the diff preview line %q, actual %q", expected, detailView.Buffer())
 		}
 	}
-	if strings.Contains(detailView.Buffer(), "61 : 61 │ tail") {
+	if strings.Contains(detailView.Buffer(), "61:61│tail") {
 		t.Fatalf("expected the browser conversations tab to crop the diff preview after five lines plus the selected line, actual %q", detailView.Buffer())
 	}
 	if activeHeaderLineIndex == 0 || strings.HasPrefix(detailView.BufferLines()[activeHeaderLineIndex-1], "────") {

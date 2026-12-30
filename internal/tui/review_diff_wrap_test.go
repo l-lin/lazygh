@@ -70,10 +70,10 @@ func TestReviewDiffDetailDocument_GivenWrappedDiffLine_WhenRenderingContinuation
 	firstRowText := given_visibleDetailRowText(document, document.rows[firstRowIndex])
 	secondRowText := given_visibleDetailRowText(document, document.rows[firstRowIndex+1])
 
-	if !strings.Contains(firstRowText, "│ +wrapped-gutter-segment-") {
+	if !strings.Contains(firstRowText, "│+wrapped-gutter-segment-") {
 		t.Fatalf("expected the first wrapped row to keep the visible diff gutter, actual %q", firstRowText)
 	}
-	if strings.Contains(secondRowText, ": 1 │") {
+	if strings.Contains(secondRowText, ":1│") {
 		t.Fatalf("expected the continuation row to drop the repeated line numbers, actual %q", secondRowText)
 	}
 	if !strings.Contains(secondRowText, "│") {

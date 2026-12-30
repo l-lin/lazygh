@@ -22,7 +22,7 @@ func TestBrowserMode_GivenCommitChangesRequest_WhenOpening_ThenItShowsTheCommitD
 	then_noError(t, subject.displayCommitChangesShortcut(gui, detailView))
 
 	then_tabsAre(t, detailView, []string{DescriptionDetailTab.Label(), CommentsDetailTab.Label() + " (0)", CommitsDetailTab.Label() + " (2)", ChangesDetailTab.Label(), detailChangesIcon + " 2222222"}, 4)
-	for _, expected := range []string{"internal/tui/render.go", "@@ -42,2 +42,2 @@", "42 : 42 │  context line", "43 :    │ -old line", "   : 43 │ +new line"} {
+	for _, expected := range []string{"internal/tui/render.go", "@@ -42,2 +42,2 @@", "42:42│ context line", "43:  │-old line", "  :43│+new line"} {
 		if !strings.Contains(detailView.Buffer(), expected) {
 			t.Fatalf("expected the commit diff tab to contain %q, actual %q", expected, detailView.Buffer())
 		}

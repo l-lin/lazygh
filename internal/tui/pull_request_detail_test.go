@@ -554,16 +554,16 @@ func TestRenderPullRequestCommentsTab_GivenInlineComments_WhenFormatting_ThenItR
 		t.Fatalf("expected diff hunk header %q, actual %q", "@@ -42,2 +42,2 @@", actualHunkHeader)
 	}
 	_, actualContextLine := given_detailDocumentLineContaining(t, actualDocument, "\"deny\": []")
-	if actualContextLine != "42 : 42 │ \"deny\": []" {
-		t.Fatalf("expected diff context line %q, actual %q", "42 : 42 │ \"deny\": []", actualContextLine)
+	if actualContextLine != "42:42│\"deny\": []" {
+		t.Fatalf("expected diff context line %q, actual %q", "42:42│\"deny\": []", actualContextLine)
 	}
 	_, actualDeletionLine := given_detailDocumentLineContaining(t, actualDocument, "\"opusplan\"")
-	if actualDeletionLine != "43 :    │ \"model\": \"opusplan\"," {
-		t.Fatalf("expected diff deletion line %q, actual %q", "43 :    │ \"model\": \"opusplan\",", actualDeletionLine)
+	if actualDeletionLine != "43:  │\"model\": \"opusplan\"," {
+		t.Fatalf("expected diff deletion line %q, actual %q", "43:  │\"model\": \"opusplan\",", actualDeletionLine)
 	}
 	_, actualAdditionLine := given_detailDocumentLineContaining(t, actualDocument, "\"opus\"")
-	if actualAdditionLine != "   : 43 │ \"model\": \"opus\"," {
-		t.Fatalf("expected diff addition line %q, actual %q", "   : 43 │ \"model\": \"opus\",", actualAdditionLine)
+	if actualAdditionLine != "  :43│\"model\": \"opus\"," {
+		t.Fatalf("expected diff addition line %q, actual %q", "  :43│\"model\": \"opus\",", actualAdditionLine)
 	}
 }
 
@@ -652,7 +652,7 @@ func TestRenderPullRequestCommentsTab_GivenResolvedInlineCommentThreads_WhenForm
 	if headerLineIndex != 0 {
 		t.Fatalf("expected the inline thread header to render without a leading horizontal separator, actual %q", actual)
 	}
-	for _, expected := range []string{"@@ -42,2 +42,2 @@", "42 : 42 │ \"deny\": []", "43 :    │ \"model\": \"opusplan\",", "   : 43 │ \"model\": \"opus\","} {
+	for _, expected := range []string{"@@ -42,2 +42,2 @@", "42:42│\"deny\": []", "43:  │\"model\": \"opusplan\",", "  :43│\"model\": \"opus\","} {
 		if _, actualLine := given_detailDocumentLineContaining(t, actualDocument, expected); actualLine != expected {
 			t.Fatalf("expected inline thread rendering to keep the visible diff preview line %q, actual %q", expected, actualLine)
 		}
@@ -818,12 +818,12 @@ func TestRenderPullRequestCommentsTab_GivenMultiLineInlineCommentThreads_WhenFor
 	actual := renderPullRequestCommentsTab(nil, inlineThreads, nil, renderer, 120)
 	actualDocument := newDetailDocument(actual, 120)
 
-	for _, expected := range []string{"@@ -66,6 +66,7 @@", "67 : 67 │ two", "68 : 68 │ three", "69 : 69 │ four", "70 :    │ five old", "71 :    │ six old", "   : 70 │ five new", "   : 71 │ six new"} {
+	for _, expected := range []string{"@@ -66,6 +66,7 @@", "67:67│two", "68:68│three", "69:69│four", "70:  │five old", "71:  │six old", "  :70│five new", "  :71│six new"} {
 		if _, actualLine := given_detailDocumentLineContaining(t, actualDocument, expected); actualLine != expected {
 			t.Fatalf("expected the diff preview to contain the visible line %q, actual %q", expected, actualLine)
 		}
 	}
-	if strings.Contains(actual, "66 : 66 │ one") || strings.Contains(actual, "72 : 72 │ seven") {
+	if strings.Contains(actual, "66:66│one") || strings.Contains(actual, "72:72│seven") {
 		t.Fatalf("expected the diff preview to crop to three leading context lines plus the selected lines, actual %q", actual)
 	}
 }
