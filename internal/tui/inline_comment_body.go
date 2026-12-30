@@ -47,13 +47,34 @@ func renderInlineCommentBodyForThreadComment(comment githubdomain.PullRequestCom
 }
 
 func renderInlineCommentBodyWithSuggestionContext(markdown string, renderedHTML string, suggestionContext githubdomain.PullRequestInlineComment, renderer MarkdownRenderer, width int) string {
+	markdown = expandTabsInsideFencedCodeBlocks(markdown)
 	renderPlan := prepareInlineCommentMarkdownRenderPlan(markdown, suggestionContext)
 	renderedBody := renderPullRequestMarkdown(renderPlan.markdown, renderedHTML, renderer, width, "No comment body.")
 	return renderInlineCommentSuggestionBlocks(renderedBody, renderPlan.suggestionBlocks)
 }
 
-func prepareInlineCommentMarkdown(markdown string) string {
-	return prepareInlineCommentMarkdownWithSuggestionContext(markdown, githubdomain.PullRequestInlineComment{})
+// expandTabsInsideFencedCodeBlocks replaces tabs with spaces inside fenced
+// code blocks only. Tabs expand to tab stops on screen but the box width math
+// counts them as one rune, so code lines with tabs overflow the box and
+// hard-wrap at the edge. Tabs outside fences stay untouched, so Markdown
+// indentation semantics do not change.
+func expandTabsInsideFencedCodeBlocks(markdown string) string {
+	if !strings.Contains(markdown, "\t") {
+		return markdown
+	}
+	lines := strings.Split(markdown, "\n")
+	insideFence := false
+	for lineIndex, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			insideFence = !insideFence
+			continue
+		}
+		if insideFence {
+			lines[lineIndex] = strings.ReplaceAll(line, "\t", "    ")
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func prepareInlineCommentMarkdownWithSuggestionContext(markdown string, suggestionContext any) string {

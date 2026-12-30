@@ -482,8 +482,12 @@ func TestRenderReviewDiffFile_GivenInlineReviewThreadReplies_WhenRendering_ThenI
 	actualDocument := newDetailDocument(renderReviewDiffFile(file, renderer, 96), 96)
 	firstReplyMetadataIndex, firstReplyMetadataLine := given_detailDocumentLineContaining(t, actualDocument, "@reviewer-two")
 	lastReplyMetadataIndex, lastReplyMetadataLine := given_detailDocumentLineContaining(t, actualDocument, "@reviewer-three")
-	firstReplyTopBorderLine := string(actualDocument.lines[firstReplyMetadataIndex-1])
-	lastReplyTopBorderLine := string(actualDocument.lines[lastReplyMetadataIndex-1])
+	// The thread block carries the gutter rail, so strip ANSI, the indent, and
+	// the rail before checking the reply connector geometry.
+	firstReplyTopBorderLine := given_stripGutterRail(string(actualDocument.lines[firstReplyMetadataIndex-1]))
+	lastReplyTopBorderLine := given_stripGutterRail(string(actualDocument.lines[lastReplyMetadataIndex-1]))
+	firstReplyMetadataLine = given_stripGutterRail(firstReplyMetadataLine)
+	lastReplyMetadataLine = given_stripGutterRail(lastReplyMetadataLine)
 
 	if strings.Contains(string(actualDocument.text), "Reply") {
 		t.Fatalf("expected review diff replies to omit the standalone reply label, actual %q", string(actualDocument.text))

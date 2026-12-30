@@ -1061,10 +1061,10 @@ func TestBrowserMode_GivenInlineThreadReplies_WhenRenderingChanges_ThenItOmitsTh
 	}
 	firstReplyMetadataLineIndex := given_viewLineIndexContainingCommentBoxText(t, detailView, "@octocat")
 	lastReplyMetadataLineIndex := given_viewLineIndexContainingCommentBoxText(t, detailView, "@maintainer")
-	if !strings.HasPrefix(detailView.BufferLines()[firstReplyMetadataLineIndex-1], "├─╭") {
+	if !strings.HasPrefix(given_stripGutterRail(detailView.BufferLines()[firstReplyMetadataLineIndex-1]), "├─╭") {
 		t.Fatalf("expected the first reply to start on the connector line, actual %q", detailView.Buffer())
 	}
-	if !strings.HasPrefix(detailView.BufferLines()[lastReplyMetadataLineIndex-1], "╰─╭") {
+	if !strings.HasPrefix(given_stripGutterRail(detailView.BufferLines()[lastReplyMetadataLineIndex-1]), "╰─╭") {
 		t.Fatalf("expected the last reply to start on the closing connector line, actual %q", detailView.Buffer())
 	}
 }

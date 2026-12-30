@@ -29,12 +29,19 @@ func newBrowserChangesDetailDocumentWithWordWrap(rows []reviewDiffRenderedRow, w
 
 func reviewDiffDetailDocumentLine(row reviewDiffRenderedRow) detailDocumentLine {
 	styledLine := firstStyledTextLineFromText(row.Text)
-	if row.Kind != reviewDiffRenderedRowKindDiffLine {
-		return detailDocumentLine{body: styledLine}
+	// Diff lines split after the gutter content. Thread block rows keep the
+	// gutter rail (indent + '│ ') in the non-selectable prefix, so the cursor
+	// cannot move into the gutter. Rows without a prefix keep the whole line
+	// in the body.
+	prefixColumns := row.GutterRailColumns
+	if row.Kind == reviewDiffRenderedRowKindDiffLine {
+		prefixColumns = reviewDiffStyledLineBodyStartColumn(styledLine)
 	}
-
-	prefix, body := splitStyledTextLine(styledLine, reviewDiffStyledLineBodyStartColumn(styledLine))
-	return detailDocumentLine{prefix: prefix, body: body}
+	if prefixColumns > 0 {
+		prefix, body := splitStyledTextLine(styledLine, prefixColumns)
+		return detailDocumentLine{prefix: prefix, body: body}
+	}
+	return detailDocumentLine{body: styledLine}
 }
 
 func firstStyledTextLineFromText(text string) styledTextLine {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jesseduffield/gocui"
+	githubdomain "github.com/l-lin/lazygh/internal/github"
 	"github.com/l-lin/lazygh/internal/githubcli"
 )
 
@@ -156,4 +157,94 @@ func TestGutterCursorBindings_GivenProgram_WhenListingTheDetailKeymaps_ThenTheLe
 
 	then_bindingExists(t, subject.keybindingSpecs(), keybindingSpec{viewName: viewDetailName, key: 'h', handler: subject.moveDetailCursorLeft})
 	then_bindingExists(t, subject.keybindingSpecs(), keybindingSpec{viewName: viewDetailName, key: gocui.KeyArrowLeft, handler: subject.moveDetailCursorLeft})
+}
+
+func TestReviewDiffDetailDocument_GivenInlineThreadRows_WhenBuildingTheDocument_ThenTheThreadRailIsANonSelectablePrefix(t *testing.T) {
+	// GIVEN a rendered diff whose inline thread rows carry the gutter rail
+	file := reviewDiffFile{
+		Path: "main.go",
+		Hunks: []reviewDiffHunk{{
+			Header: "@@ -1,2 +1,2 @@\n",
+			Lines: []reviewDiffLine{
+				{Kind: reviewDiffContextLine, Text: "context", LeftLine: 1, RightLine: 1, Side: reviewDiffLineSideBoth},
+				{Kind: reviewDiffAdditionLine, Text: "+added", LeftLine: 0, RightLine: 2, Side: reviewDiffLineSideRight},
+			},
+		}},
+		Threads: []reviewDiffThread{{
+			ID:   "thread-1",
+			Path: "main.go",
+			Line: 2,
+			Side: reviewDiffLineSideRight,
+			Comments: []githubdomain.PullRequestComment{{
+				ID:        "comment-1",
+				Body:      "Thread body",
+				CreatedAt: "2026-04-20T10:00:00Z",
+			}},
+		}},
+	}
+	renderedRows := buildReviewDiffRenderedRows(file, nil, 60)
+
+	// WHEN building the detail document
+	document := newReviewDiffDetailDocument(renderedRows, 60)
+
+	// THEN every thread row stores the indent and rail as a non-selectable
+	// prefix, and the selectable body starts after the rail.
+	threadRowCount := 0
+	for lineIndex, renderedRow := range renderedRows {
+		isThreadRow := renderedRow.Kind == reviewDiffRenderedRowKindInlineCommentDecoration ||
+			renderedRow.Kind == reviewDiffRenderedRowKindInlineCommentHeader ||
+			(renderedRow.Kind == reviewDiffRenderedRowKindSpacer && strings.Contains(then_stripAnsiSequences(renderedRow.Text), "│"))
+		if !isThreadRow {
+			continue
+		}
+		threadRowCount++
+		if prefix := string(document.prefixLines[lineIndex].runes); !strings.HasSuffix(prefix, "│ ") && !strings.HasSuffix(prefix, "│") {
+			t.Fatalf("line %d: expected the thread rail in the non-selectable prefix, actual %q", lineIndex, prefix)
+		}
+		if strings.HasPrefix(string(document.lines[lineIndex]), " ") {
+			t.Fatalf("line %d: expected the selectable body to start after the rail, actual %q", lineIndex, string(document.lines[lineIndex]))
+		}
+	}
+	if threadRowCount == 0 {
+		t.Fatal("expected thread rows with a gutter rail prefix")
+	}
+}
+
+func TestBrowserChangesCursor_GivenInlineThreadRowAtLogicalColumnZero_WhenRendering_ThenTheVisibleCursorStartsAfterTheRailAndCannotMoveIntoIt(t *testing.T) {
+	loader := &fakePullRequestDetailLoader{
+		details: map[string]githubcli.PullRequestDetail{"acme/widgets#42": given_pullRequestDetailForChangesInlineCommentTests()},
+		diffs:   map[string]githubcli.PullRequestDiff{"acme/widgets#42": given_reviewSessionPullRequestDiffWithComments()},
+	}
+	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), loader)
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+
+	given_browserChangesDetailCursorOnLineContaining(t, gui, subject, "Render thread")
+
+	detailView, actualErr := gui.View(viewDetailName)
+	then_noError(t, actualErr)
+	document := subject.currentDetailDocument(detailView)
+	lineIndex, _ := given_detailDocumentLineContaining(t, document, "Render thread")
+	expectedCursorX := len(document.prefixLines[lineIndex].runes)
+
+	actualCursorX, _ := detailView.Cursor()
+	if actualCursorX != expectedCursorX {
+		t.Fatalf("expected thread row cursor x %d, actual %d", expectedCursorX, actualCursorX)
+	}
+	if subject.detailState.viewState.cursor.column != 0 {
+		t.Fatalf("expected logical thread cursor column %d, actual %d", 0, subject.detailState.viewState.cursor.column)
+	}
+
+	handler := given_handlerForBinding(t, subject.keybindingSpecs(), viewDetailName, '0')
+	actualErr = handler(gui, detailView)
+	then_noError(t, actualErr)
+
+	actualCursorX, _ = detailView.Cursor()
+	if actualCursorX != expectedCursorX {
+		t.Fatalf("expected thread row cursor x %d after moving to row start, actual %d", expectedCursorX, actualCursorX)
+	}
+	if subject.detailState.viewState.cursor.column != 0 {
+		t.Fatalf("expected logical thread cursor column %d after moving to row start, actual %d", 0, subject.detailState.viewState.cursor.column)
+	}
 }

@@ -645,31 +645,31 @@ func TestReviewMode_GivenAnExpandedInlineConversation_WhenRendering_ThenItShowsT
 	if strings.Contains(detailView.BufferLines()[headerLineIndex], "R3") || strings.Contains(detailView.BufferLines()[headerLineIndex], "L3") {
 		t.Fatalf("expected the conversation header to drop the side anchor, actual %q", detailView.BufferLines()[headerLineIndex])
 	}
-	if strings.Contains(detailView.BufferLines()[headerLineIndex], "│") {
-		t.Fatalf("expected the conversation header to hide the diff gutter, actual %q", detailView.BufferLines()[headerLineIndex])
+	if !strings.Contains(detailView.BufferLines()[headerLineIndex], "│") {
+		t.Fatalf("expected the conversation header to carry the gutter rail, actual %q", detailView.BufferLines()[headerLineIndex])
 	}
 	if !strings.Contains(detailView.Buffer(), "Rendered thread body") {
 		t.Fatalf("expected the expanded thread body to stay visible, actual %q", detailView.Buffer())
 	}
 	commentBoxLineIndex := given_viewLineIndexContaining(t, detailView, "@reviewer-one")
-	if strings.Contains(detailView.BufferLines()[commentBoxLineIndex], " : ") || strings.Contains(detailView.BufferLines()[commentBoxLineIndex], "│ │") {
-		t.Fatalf("expected the comment box line to hide the diff gutter, actual %q", detailView.BufferLines()[commentBoxLineIndex])
+	if strings.Contains(detailView.BufferLines()[commentBoxLineIndex], " : ") {
+		t.Fatalf("expected the comment box line to hide the diff line numbers, actual %q", detailView.BufferLines()[commentBoxLineIndex])
 	}
 	if strings.Contains(detailView.Buffer(), "Conversation") {
 		t.Fatalf("expected the old conversation label to disappear, actual %q", detailView.Buffer())
 	}
 	if headerLineIndex == 0 {
-		t.Fatalf("expected a blank separator line above the conversation, actual %q", detailView.Buffer())
+		t.Fatalf("expected a gutter rail separator line above the conversation, actual %q", detailView.Buffer())
 	}
-	if strings.TrimSpace(detailView.BufferLines()[headerLineIndex-1]) != "" {
-		t.Fatalf("expected a blank separator line above the conversation, actual %q", detailView.BufferLines()[headerLineIndex-1])
+	if strings.TrimSpace(then_stripAnsiSequences(detailView.BufferLines()[headerLineIndex-1])) != "│" {
+		t.Fatalf("expected a gutter rail separator line above the conversation, actual %q", detailView.BufferLines()[headerLineIndex-1])
 	}
 	blankLineIndex := headerLineIndex + 1
-	for blankLineIndex < len(detailView.BufferLines()) && strings.TrimSpace(detailView.BufferLines()[blankLineIndex]) != "" {
+	for blankLineIndex < len(detailView.BufferLines()) && !is_gutterOnlyOrBlankLine(detailView.BufferLines()[blankLineIndex]) {
 		blankLineIndex++
 	}
 	if blankLineIndex >= len(detailView.BufferLines()) {
-		t.Fatalf("expected a blank separator line below the conversation, actual %q", strings.Join(detailView.BufferLines(), "\n"))
+		t.Fatalf("expected a gutter rail separator line below the conversation, actual %q", strings.Join(detailView.BufferLines(), "\n"))
 	}
 	if strings.HasPrefix(detailView.BufferLines()[blankLineIndex-1], "────") {
 		t.Fatalf("expected the conversation to end without a trailing horizontal separator, actual %q", detailView.BufferLines()[blankLineIndex-1])
@@ -708,23 +708,23 @@ func TestReviewMode_GivenAResolvedInlineConversation_WhenRendering_ThenItStartsC
 	if strings.Contains(detailView.BufferLines()[headerLineIndex], "L2") || strings.Contains(detailView.BufferLines()[headerLineIndex], "R2") {
 		t.Fatalf("expected the collapsed conversation header to drop the side anchor, actual %q", detailView.BufferLines()[headerLineIndex])
 	}
-	if strings.Contains(detailView.BufferLines()[headerLineIndex], "│") {
-		t.Fatalf("expected the collapsed conversation header to hide the diff gutter, actual %q", detailView.BufferLines()[headerLineIndex])
+	if !strings.Contains(detailView.BufferLines()[headerLineIndex], "│") {
+		t.Fatalf("expected the collapsed conversation header to carry the gutter rail, actual %q", detailView.BufferLines()[headerLineIndex])
 	}
 	if strings.Contains(detailView.Buffer(), "Rendered thread body") {
 		t.Fatalf("expected the resolved thread body to stay hidden while collapsed, actual %q", detailView.Buffer())
 	}
 	if headerLineIndex == 0 {
-		t.Fatalf("expected a blank separator line above the collapsed conversation, actual %q", detailView.Buffer())
+		t.Fatalf("expected a gutter rail separator line above the collapsed conversation, actual %q", detailView.Buffer())
 	}
-	if strings.TrimSpace(detailView.BufferLines()[headerLineIndex-1]) != "" {
-		t.Fatalf("expected a blank separator line above the collapsed conversation, actual %q", detailView.BufferLines()[headerLineIndex-1])
+	if strings.TrimSpace(then_stripAnsiSequences(detailView.BufferLines()[headerLineIndex-1])) != "│" {
+		t.Fatalf("expected a gutter rail separator line above the collapsed conversation, actual %q", detailView.BufferLines()[headerLineIndex-1])
 	}
 	if headerLineIndex+1 >= len(detailView.BufferLines()) {
-		t.Fatalf("expected a blank separator line below the collapsed conversation, actual %q", detailView.Buffer())
+		t.Fatalf("expected a gutter rail separator line below the collapsed conversation, actual %q", detailView.Buffer())
 	}
-	if strings.TrimSpace(detailView.BufferLines()[headerLineIndex+1]) != "" {
-		t.Fatalf("expected a blank separator line below the collapsed conversation, actual %q", detailView.BufferLines()[headerLineIndex+1])
+	if strings.TrimSpace(then_stripAnsiSequences(detailView.BufferLines()[headerLineIndex+1])) != "│" {
+		t.Fatalf("expected a gutter rail separator line below the collapsed conversation, actual %q", detailView.BufferLines()[headerLineIndex+1])
 	}
 }
 

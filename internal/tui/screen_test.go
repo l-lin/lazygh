@@ -286,7 +286,11 @@ func then_viewLineRuneDoesNotHaveBackgroundColor(t *testing.T, gui *gocui.Gui, v
 func given_commentBoxInnerRuneRange(t *testing.T, line string) (int, int) {
 	t.Helper()
 
-	lineRunes := []rune(line)
+	// The gutter rail prefix shifts the box borders; find them on the stripped
+	// line, then report positions on the original line so callers can slice it.
+	stripped := given_stripGutterRailPrefix(line)
+	borderOffset := len([]rune(line)) - len([]rune(stripped))
+	lineRunes := []rune(stripped)
 	leftBorderIndex := -1
 	rightBorderIndex := -1
 	for index, character := range lineRunes {
@@ -301,7 +305,36 @@ func given_commentBoxInnerRuneRange(t *testing.T, line string) (int, int) {
 	if leftBorderIndex < 0 || rightBorderIndex <= leftBorderIndex {
 		t.Fatalf("expected line %q to contain a comment box interior", line)
 	}
-	return leftBorderIndex, rightBorderIndex
+	return leftBorderIndex + borderOffset, rightBorderIndex + borderOffset
+}
+
+// given_stripGutterRailPrefix removes the gutter rail (indent spaces + '│ ')
+// from a rendered line. Rendered rows carry the diff gutter color escape
+// before the bar; view buffers keep styles outside the text, so on an
+// ANSI-free line with rail + left border + right border (3 bars) also match
+// the plain bar. A railed line without a left border uses the rail as the
+// border, and a bar at column 0 is a border of the full-width fallback
+// layout; both keep their bars untouched.
+func given_stripGutterRailPrefix(line string) string {
+	bars := []string{foregroundColorEscape(theme.DiffHunkHeaderHex) + "│"}
+	if !strings.ContainsRune(line, '\x1b') && strings.Count(line, "│") >= 3 {
+		bars = append(bars, "│")
+	}
+	for _, bar := range bars {
+		if barIndex := strings.Index(line, bar); barIndex > 0 && strings.TrimLeft(line[:barIndex], " ") == "" {
+			if afterBar := line[barIndex+len(bar):]; strings.HasPrefix(afterBar, " ") {
+				return afterBar[1:]
+			}
+		}
+	}
+	return line
+}
+
+// is_gutterOnlyOrBlankLine reports whether a rendered line holds no content
+// beyond the gutter rail. Spacer rows carry the rail in the indented layout.
+func is_gutterOnlyOrBlankLine(line string) bool {
+	trimmed := strings.TrimSpace(then_stripAnsiSequences(line))
+	return trimmed == "" || trimmed == "│"
 }
 
 func given_commentBoxInnerText(t *testing.T, line string) string {

@@ -10,7 +10,7 @@ import (
 )
 
 func TestPrepareInlineCommentMarkdown_GivenSuggestionFence_WhenFormatting_ThenItConvertsItToALabeledDiffFence(t *testing.T) {
-	actual := prepareInlineCommentMarkdown("Please apply this:\n\n```suggestion\nfirst := 1\n\nsecond := 2\n```")
+	actual := prepareInlineCommentMarkdownWithSuggestionContext("Please apply this:\n\n```suggestion\nfirst := 1\n\nsecond := 2\n```", nil)
 
 	expected := strings.Join([]string{
 		"Please apply this:",
@@ -54,7 +54,7 @@ func TestPrepareInlineCommentMarkdownWithSuggestionContext_GivenSuggestionFenceA
 }
 
 func TestPrepareInlineCommentMarkdown_GivenLanguageSuggestionFence_WhenFormatting_ThenItConvertsItToALabeledDiffFence(t *testing.T) {
-	actual := prepareInlineCommentMarkdown("```go suggestion\nfmt.Println(\"hello\")\n```")
+	actual := prepareInlineCommentMarkdownWithSuggestionContext("```go suggestion\nfmt.Println(\"hello\")\n```", nil)
 
 	expected := strings.Join([]string{
 		"**Suggestion**",
@@ -69,7 +69,7 @@ func TestPrepareInlineCommentMarkdown_GivenLanguageSuggestionFence_WhenFormattin
 }
 
 func TestPrepareInlineCommentMarkdown_GivenRegularCodeFence_WhenFormatting_ThenItKeepsOnlyTheOriginalFence(t *testing.T) {
-	actual := prepareInlineCommentMarkdown("```go\nfmt.Println(\"hello\")\n```")
+	actual := prepareInlineCommentMarkdownWithSuggestionContext("```go\nfmt.Println(\"hello\")\n```", nil)
 
 	expected := strings.Join([]string{
 		"```go",
@@ -253,5 +253,19 @@ func TestRenderInlineCommentBodyForInlineComment_GivenARealWorldLongSuggestionFe
 	}
 	if firstDeletionLineIndex >= continuedDeletionLineIndex || continuedDeletionLineIndex >= firstAdditionLineIndex || firstAdditionLineIndex >= continuedAdditionLineIndex {
 		t.Fatalf("expected the long suggestion lines to wrap across multiple visible lines, actual %q", actualDocument.text)
+	}
+}
+
+func TestExpandTabsInsideFencedCodeBlocks_GivenTabIndentedProseAndFencedCode_WhenExpanding_ThenOnlyTheCodeTabsChange(t *testing.T) {
+	// GIVEN prose indented with tabs and a fenced code block with tabs
+	markdown := "\tprose line\n\n```go\n\tcode line\n```\n"
+
+	// WHEN expanding tabs inside fenced code blocks
+	actual := expandTabsInsideFencedCodeBlocks(markdown)
+
+	// THEN the prose tab stays and the code tab becomes four spaces
+	expected := "\tprose line\n\n```go\n    code line\n```\n"
+	if actual != expected {
+		t.Fatalf("expected %q, actual %q", expected, actual)
 	}
 }
