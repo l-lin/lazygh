@@ -9,9 +9,14 @@ func (state *detailViewState) sync(document detailDocument, viewportHeight int) 
 		viewportHeight = 1
 	}
 
-	state.cursor = document.clampPosition(state.cursor)
+	// The cursor must never rest on a box border row or a vertical border glyph
+	// (│), whatever the landing: fold, tab switch, search jump, or motion.
+	state.cursor = document.clampToNonBorderRow(state.cursor)
+	state.cursor = document.clampColumnToBoxContent(state.cursor)
 	if state.mode.isVisual() {
-		state.visualAnchor = document.clampPosition(state.visualAnchor)
+		// Mirror the cursor treatment so the selection never starts on a border.
+		state.visualAnchor = document.clampToNonBorderRow(state.visualAnchor)
+		state.visualAnchor = document.clampColumnToBoxContent(state.visualAnchor)
 	} else {
 		state.visualAnchor = state.cursor
 	}

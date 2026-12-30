@@ -255,7 +255,73 @@ func (document detailDocument) positionForRow(rowIndex int, desiredColumn int) d
 
 func (document detailDocument) moveVertical(position detailPosition, delta int, desiredColumn int) detailPosition {
 	rowIndex := document.rowIndexForPosition(position)
-	return document.positionForRow(rowIndex+delta, desiredColumn)
+	if delta == 0 || len(document.rows) == 0 {
+		return document.positionForRow(rowIndex+delta, desiredColumn)
+	}
+
+	targetIndex := clampInt(rowIndex+delta, 0, len(document.rows)-1)
+	step := 1
+	if delta < 0 {
+		step = -1
+	}
+	targetIndex, _ = document.firstNonBorderRow(targetIndex, step)
+
+	return document.positionForRow(targetIndex, desiredColumn)
+}
+
+// firstNonBorderRow returns a row index that is not a comment box border.
+// It scans from rowIndex in the step direction. When the scan hits the edge
+// on a border, it scans back the other way. ok=false means every row is a
+// border; the function then returns the last scanned edge row.
+func (document detailDocument) firstNonBorderRow(rowIndex int, step int) (int, bool) {
+	if !document.rowIsCommentBorderRow(rowIndex) {
+		return rowIndex, true
+	}
+
+	for nextIndex := rowIndex + step; nextIndex >= 0 && nextIndex < len(document.rows); nextIndex += step {
+		rowIndex = nextIndex
+		if !document.rowIsCommentBorderRow(nextIndex) {
+			return nextIndex, true
+		}
+	}
+	for nextIndex := rowIndex - step; nextIndex >= 0 && nextIndex < len(document.rows); nextIndex -= step {
+		if !document.rowIsCommentBorderRow(nextIndex) {
+			return nextIndex, true
+		}
+	}
+
+	return rowIndex, false
+}
+
+// rowIsCommentBorderRow reports whether the row renders a comment box
+// decoration row (see isCommentBorderRow).
+func (document detailDocument) rowIsCommentBorderRow(rowIndex int) bool {
+	if rowIndex < 0 || rowIndex >= len(document.rows) {
+		return false
+	}
+	line := document.rows[rowIndex].line
+	if line < 0 || line >= len(document.lines) {
+		return false
+	}
+	return isCommentBorderRow(document.lines[line])
+}
+
+// clampToNonBorderRow nudges a position off a border row: prefer the next
+// non-border row downward, then scan upward. Returns the position unchanged
+// when no non-border row exists.
+func (document detailDocument) clampToNonBorderRow(position detailPosition) detailPosition {
+	position = document.clampPosition(position)
+	rowIndex := document.rowIndexForPosition(position)
+	if !document.rowIsCommentBorderRow(rowIndex) {
+		return position
+	}
+
+	column := position.column - document.rows[rowIndex].startColumn
+	if nextIndex, ok := document.firstNonBorderRow(rowIndex, 1); ok {
+		return document.positionForRow(nextIndex, column)
+	}
+
+	return position
 }
 
 func (document detailDocument) moveLeft(position detailPosition) detailPosition {
@@ -265,7 +331,7 @@ func (document detailDocument) moveLeft(position detailPosition) detailPosition 
 	}
 
 	if document.lineLength(position.line) > 0 && position.column > 0 {
-		return detailPosition{line: position.line, column: position.column - 1}
+		return document.clampColumnToBoxContent(detailPosition{line: position.line, column: position.column - 1})
 	}
 	if position.line == 0 {
 		return detailPosition{}
@@ -277,7 +343,7 @@ func (document detailDocument) moveLeft(position detailPosition) detailPosition 
 		return detailPosition{line: previousLine, column: 0}
 	}
 
-	return detailPosition{line: previousLine, column: previousLineLength - 1}
+	return document.clampColumnToBoxContent(detailPosition{line: previousLine, column: previousLineLength - 1})
 }
 
 func (document detailDocument) moveRight(position detailPosition) detailPosition {
@@ -287,17 +353,32 @@ func (document detailDocument) moveRight(position detailPosition) detailPosition
 		if position.line >= document.lineCount()-1 {
 			return position
 		}
-		return detailPosition{line: position.line + 1, column: 0}
+		return document.clampColumnToBoxContent(detailPosition{line: position.line + 1, column: 0})
 	}
 
 	if position.column < currentLineLength-1 {
-		return detailPosition{line: position.line, column: position.column + 1}
+		return document.clampColumnToBoxContent(detailPosition{line: position.line, column: position.column + 1})
 	}
 	if position.line >= document.lineCount()-1 {
 		return position
 	}
 
-	return detailPosition{line: position.line + 1, column: 0}
+	return document.clampColumnToBoxContent(detailPosition{line: position.line + 1, column: 0})
+}
+
+// clampColumnToBoxContent keeps horizontal motion inside the box content of a
+// │ content │ row. The right at the last content character stays, the left at
+// the first content character stays, and motion never crosses to a border.
+func (document detailDocument) clampColumnToBoxContent(position detailPosition) detailPosition {
+	if position.line < 0 || position.line >= len(document.lines) {
+		return position
+	}
+	start, end, ok := commentBoxContentBounds(document.lines[position.line])
+	if !ok {
+		return position
+	}
+
+	return detailPosition{line: position.line, column: clampInt(position.column, start, end-1)}
 }
 
 func (document detailDocument) moveToRowStart(position detailPosition) detailPosition {

@@ -226,14 +226,18 @@ func TestBrowserChangesCursor_GivenInlineThreadRowAtLogicalColumnZero_WhenRender
 	then_noError(t, actualErr)
 	document := subject.currentDetailDocument(detailView)
 	lineIndex, _ := given_detailDocumentLineContaining(t, document, "Render thread")
-	expectedCursorX := len(document.prefixLines[lineIndex].runes)
+	// The thread row is a box content row (│ Render thread │). The cursor
+	// skips the rail prefix and the left │ border, and rests on the first
+	// content character.
+	expectedCursorColumn := 1 + commentBoxHorizontalPadding
+	expectedCursorX := len(document.prefixLines[lineIndex].runes) + expectedCursorColumn
 
 	actualCursorX, _ := detailView.Cursor()
 	if actualCursorX != expectedCursorX {
 		t.Fatalf("expected thread row cursor x %d, actual %d", expectedCursorX, actualCursorX)
 	}
-	if subject.detailState.viewState.cursor.column != 0 {
-		t.Fatalf("expected logical thread cursor column %d, actual %d", 0, subject.detailState.viewState.cursor.column)
+	if subject.detailState.viewState.cursor.column != expectedCursorColumn {
+		t.Fatalf("expected logical thread cursor column %d, actual %d", expectedCursorColumn, subject.detailState.viewState.cursor.column)
 	}
 
 	handler := given_handlerForBinding(t, subject.keybindingSpecs(), viewDetailName, '0')
@@ -244,7 +248,7 @@ func TestBrowserChangesCursor_GivenInlineThreadRowAtLogicalColumnZero_WhenRender
 	if actualCursorX != expectedCursorX {
 		t.Fatalf("expected thread row cursor x %d after moving to row start, actual %d", expectedCursorX, actualCursorX)
 	}
-	if subject.detailState.viewState.cursor.column != 0 {
-		t.Fatalf("expected logical thread cursor column %d after moving to row start, actual %d", 0, subject.detailState.viewState.cursor.column)
+	if subject.detailState.viewState.cursor.column != expectedCursorColumn {
+		t.Fatalf("expected logical thread cursor column %d after moving to row start, actual %d", expectedCursorColumn, subject.detailState.viewState.cursor.column)
 	}
 }
