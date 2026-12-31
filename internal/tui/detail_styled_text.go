@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/rivo/uniseg"
+
 	"github.com/l-lin/lazygh/internal/theme"
 )
 
@@ -268,12 +270,8 @@ func styledLineIsBlank(line styledTextLine) bool {
 	return strings.TrimSpace(string(line.runes)) == ""
 }
 
-func renderStyledTextLineWithWidth(line styledTextLine, width int) string {
-	if width <= len(line.runes) {
-		return renderStyledTextLine(line)
-	}
-
-	return renderStyledTextLine(line) + renderStyledPadding(styledTextLinePaddingPrefix(line, width), width-len(line.runes))
+func styledTextLineDisplayWidth(line styledTextLine) int {
+	return uniseg.StringWidth(string(line.runes))
 }
 
 func styledTextLinePaddingPrefix(line styledTextLine, width int) string {

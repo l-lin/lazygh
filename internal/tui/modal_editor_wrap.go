@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jesseduffield/gocui"
 	"github.com/rivo/uniseg"
@@ -58,11 +59,12 @@ func wrappedInputCursorPositionForLine(line []rune, cursorPosition int, width in
 		cursorPosition = len(line)
 	}
 
+	runeWidths := graphemeClusterRuneWidths(line)
 	segments := wrappedInputSegmentsForLine(line, width)
 	for segmentIndex, segment := range segments {
 		if cursorPosition < segment.end {
 			return wrappedInputCursorPosition{
-				column: wrappedInputDisplayWidth(line[segment.start:cursorPosition]),
+				column: wrappedInputDisplayWidthByIndex(runeWidths, segment.start, cursorPosition),
 				row:    segmentIndex,
 			}
 		}
@@ -96,10 +98,7 @@ func wrappedInputSegmentsForLine(line []rune, columns int) []wrappedInputSegment
 		return []wrappedInputSegment{{}}
 	}
 
-	runeWidths := make([]int, 0, len(line))
-	for _, character := range line {
-		runeWidths = append(runeWidths, wrappedInputRuneWidth(character))
-	}
+	runeWidths := graphemeClusterRuneWidths(line)
 
 	segments := make([]wrappedInputSegment, 0, 1)
 	currentWidth := 0
@@ -160,12 +159,22 @@ func newWrappedInputSegment(start int, end int, line []rune, runeWidths []int) w
 	}
 }
 
-func wrappedInputDisplayWidth(text []rune) int {
-	actual := 0
-	for _, character := range text {
-		actual += wrappedInputRuneWidth(character)
+// graphemeClusterRuneWidths maps each rune to its terminal width. The first
+// rune of a grapheme cluster carries the cluster width, the rest carry 0, so
+// the rune sum equals uniseg.StringWidth and wrap, cursor, and padding agree.
+func graphemeClusterRuneWidths(line []rune) []int {
+	widths := make([]int, 0, len(line))
+	rest := string(line)
+	for len(rest) > 0 {
+		cluster, remaining, width, _ := uniseg.FirstGraphemeClusterInString(rest, -1)
+		clusterRuneCount := utf8.RuneCountInString(cluster)
+		widths = append(widths, width)
+		for offset := 1; offset < clusterRuneCount; offset++ {
+			widths = append(widths, 0)
+		}
+		rest = remaining
 	}
-	return actual
+	return widths
 }
 
 func wrappedInputDisplayWidthByIndex(runeWidths []int, start int, end int) int {
@@ -182,14 +191,6 @@ func wrappedInputDisplayWidthByIndex(runeWidths []int, start int, end int) int {
 	actual := 0
 	for _, runeWidth := range runeWidths[start:end] {
 		actual += runeWidth
-	}
-	return actual
-}
-
-func wrappedInputRuneWidth(character rune) int {
-	actual := uniseg.StringWidth(string(character))
-	if actual < 1 {
-		return 1
 	}
 	return actual
 }

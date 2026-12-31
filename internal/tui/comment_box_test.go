@@ -4,23 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
+	githubdomain "github.com/l-lin/lazygh/internal/github"
 	"github.com/l-lin/lazygh/internal/theme"
 )
-
-func TestRenderStyledTextLineWithWidth_GivenCodeBlockBackground_WhenRendering_ThenItKeepsTheBackgroundAcrossTheRequestedWidth(t *testing.T) {
-	codePrefix := foregroundColorEscape(theme.SyntaxKeywordHex) + backgroundColorEscape(theme.SelectedLineBackgroundHex)
-	actual := renderStyledTextLineWithWidth(styledTextLine{
-		runes:         []rune("return"),
-		stylePrefixes: []string{codePrefix, codePrefix, codePrefix, codePrefix, codePrefix, codePrefix},
-	}, 12) + "|"
-
-	actualLine := splitStyledTextLines(actual)[0]
-	if actualVisible := string(actualLine.runes); actualVisible != "return      |" {
-		t.Fatalf("expected visible line %q, actual %q", "return      |", actualVisible)
-	}
-
-	then_styledTextLineRuneRangeHasBackgroundHex(t, actualLine, len([]rune("return")), len(actualLine.runes)-1, theme.SelectedLineBackgroundHex, "code block padding background")
-}
 
 func TestRenderRoundedCommentBox_GivenWrappedCodeBlockLines_WhenFormatting_ThenItKeepsTheBackgroundAcrossTheCommentBoxInterior(t *testing.T) {
 	codePrefix := backgroundColorEscape(theme.SelectedLineBackgroundHex)
@@ -182,5 +170,25 @@ func then_detailDocumentLineRuneDoesNotHaveBackgroundHex(t *testing.T, document 
 	}
 	if rgbMatchesWithinTolerance(actualRed, actualGreen, actualBlue, unexpectedRed, unexpectedGreen, unexpectedBlue, 1) {
 		t.Fatalf("expected %s to differ from %q at line %d column %d, actual rgb [%d %d %d] in %q", label, unexpectedHex, lineIndex, column, actualRed, actualGreen, actualBlue, document.lineStylePrefixes[lineIndex][column])
+	}
+}
+
+func TestRenderCompactCommentBoxWithMetadataForViewer_GivenThumbsUpReaction_WhenRenderingBox_ThenEveryLineHasTheSameDisplayWidth(t *testing.T) {
+	author := &githubdomain.PullRequestCommentAuthor{Login: "doctolib-lens[bot]"}
+	reactions := []githubdomain.ReactionGroup{{Content: githubdomain.ReactionContentThumbsUp, TotalCount: 1}}
+
+	actualLines := strings.Split(renderCompactCommentBoxWithMetadataForViewer(author, "2026-12-16T17:56:00Z", reactions, "The design starts from PCC commit `a2513b07`.", 80, ""), "\n")
+
+	then_commentBoxLinesShareDisplayWidth(t, actualLines)
+}
+
+func then_commentBoxLinesShareDisplayWidth(t *testing.T, actualLines []string) {
+	t.Helper()
+
+	expectedWidth := ansi.StringWidth(actualLines[0])
+	for index, actualLine := range actualLines {
+		if actual := ansi.StringWidth(actualLine); actual != expectedWidth {
+			t.Fatalf("expected display width %d on every comment box line, actual line %d width %d: %q", expectedWidth, index, actual, actualLine)
+		}
 	}
 }

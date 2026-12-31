@@ -77,12 +77,17 @@ func renderRoundedCommentBoxWithInnerWidthAndCodeBlockPadding(text string, inner
 	}
 
 	styledLines := wrapCommentBoxStyledLines(splitStyledTextLinesWithCodeBlockEdgePadding(text, addCodeBlockEdgePadding), innerWidth)
-	innerWidth = maxInt(innerWidth, maxStyledTextLineWidthFromLines(styledLines))
+	// Measure widths once: box width and per-line padding both use display width.
+	styledLineWidths := make([]int, len(styledLines))
+	for index, line := range styledLines {
+		styledLineWidths[index] = styledTextLineDisplayWidth(line)
+		innerWidth = maxInt(innerWidth, styledLineWidths[index])
+	}
 	boxLines := make([]string, 0, len(styledLines)+2)
 	boxLines = append(boxLines, styleCommentBorder("╭"+strings.Repeat("─", innerWidth+(commentBoxHorizontalPadding*2))+"╮"))
-	for _, line := range styledLines {
+	for index, line := range styledLines {
 		paddingPrefix := styledTextLinePaddingPrefix(line, innerWidth)
-		boxLines = append(boxLines, styleCommentBorder("│")+renderStyledPadding(paddingPrefix, commentBoxHorizontalPadding)+renderStyledTextLineWithWidth(line, innerWidth)+renderStyledPadding(paddingPrefix, commentBoxHorizontalPadding)+styleCommentBorder("│"))
+		boxLines = append(boxLines, styleCommentBorder("│")+renderStyledPadding(paddingPrefix, commentBoxHorizontalPadding)+renderStyledTextLine(line)+renderStyledPadding(paddingPrefix, innerWidth-styledLineWidths[index])+renderStyledPadding(paddingPrefix, commentBoxHorizontalPadding)+styleCommentBorder("│"))
 	}
 	boxLines = append(boxLines, styleCommentBorder("╰"+strings.Repeat("─", innerWidth+(commentBoxHorizontalPadding*2))+"╯"))
 	return strings.Join(boxLines, "\n")
@@ -95,7 +100,7 @@ func wrapCommentBoxStyledLines(lines []styledTextLine, innerWidth int) []styledT
 
 	wrappedLines := make([]styledTextLine, 0, len(lines))
 	for _, line := range lines {
-		if !styledLineUsesCommentBoxCodeBlockBackground(line) || len(line.runes) <= innerWidth {
+		if !styledLineUsesCommentBoxCodeBlockBackground(line) || styledTextLineDisplayWidth(line) <= innerWidth {
 			wrappedLines = append(wrappedLines, line)
 			continue
 		}
@@ -137,14 +142,6 @@ func sliceStyledTextLine(line styledTextLine, start int, end int) styledTextLine
 		slicedLine.controls = append(slicedLine.controls, styledTextControl{column: control.column - start, image: control.image})
 	}
 	return slicedLine
-}
-
-func maxStyledTextLineWidthFromLines(lines []styledTextLine) int {
-	maximumWidth := 0
-	for _, line := range lines {
-		maximumWidth = maxInt(maximumWidth, len(line.runes))
-	}
-	return maximumWidth
 }
 
 func commentBoxInnerWidth(width int) int {

@@ -150,7 +150,9 @@ func detailDocumentLineWrapWidth(width int, prefixLine styledTextLine, wrap bool
 	if !wrap {
 		return width
 	}
-	return maxInt(width-len(prefixLine.runes), 1)
+	// prefixLine consumes terminal columns, not runes: wide runes would leave
+	// the wrap width too small if counted by rune.
+	return maxInt(width-styledTextLineDisplayWidth(prefixLine), 1)
 }
 
 func (document detailDocument) wrapWidthForLine(line int) int {
