@@ -21,6 +21,12 @@ func (program *Program) toggleDetailWordWrapState() {
 	})
 }
 
+func (program *Program) toggleDetailDiffSplitViewState() {
+	program.updateDetailState(func(state detailStateModel) detailStateModel {
+		return state.withDiffSplitViewToggled()
+	})
+}
+
 func (program *Program) setDetailActiveTab(tab detailTabID) {
 	program.updateDetailState(func(state detailStateModel) detailStateModel {
 		return state.withActiveTab(tab)

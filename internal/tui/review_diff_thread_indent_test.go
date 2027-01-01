@@ -41,13 +41,20 @@ func TestRenderReviewDiffThreadRows_GivenNumberWidth_WhenRendering_ThenEveryRowS
 	// GIVEN a thread, a pane width of 60, and a diff gutter numberWidth of 3
 	width := 60
 	numberWidth := 3
-	indent := strings.Repeat(" ", 2*numberWidth)
+
+	// AND a rendered diff line, to derive the real '│' separator column
+	diffLine := then_stripAnsiSequences(renderReviewDiffLine("main.go", reviewDiffLine{Kind: reviewDiffAdditionLine, Text: "code", RightLine: 2}, numberWidth, nil, false))
+	separatorColumn := strings.Index(diffLine, "│")
+	if separatorColumn < 0 {
+		t.Fatalf("expected a '│' separator in the diff line, actual %q", diffLine)
+	}
+	indent := strings.Repeat(" ", separatorColumn)
 
 	// WHEN rendering the thread rows
 	actualRows := renderReviewDiffThreadRowsForViewerWithWordWrap(given_threadIndentThread(), nil, width, true, numberWidth, false, "")
 
-	// THEN every row carries the gutter rail at the '│' separator column
-	// (2*3=6 spaces + a dim '│' rail) colored with the diff gutter color,
+	// THEN every row carries the gutter rail at the same column as the
+	// diff line '│' separator, colored with the diff gutter color,
 	// AND the comment box reaches the right pane edge.
 	if len(actualRows) == 0 {
 		t.Fatal("expected rendered thread rows")
@@ -120,7 +127,7 @@ func TestBuildReviewDiffRenderedRows_GivenThreadWithoutVisibleDiffContext_WhenRe
 		}},
 	}
 	numberWidth := reviewDiffLineNumberWidth(file.Hunks)
-	indent := strings.Repeat(" ", 2*numberWidth)
+	indent := strings.Repeat(" ", 2*numberWidth+1)
 
 	// WHEN building the rendered rows
 	actualRows := buildReviewDiffRenderedRows(file, nil, 60)

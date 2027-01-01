@@ -28,6 +28,7 @@ func (program *Program) buildDetailReadModel(width int, includeDocumentInputs bo
 	}
 	model.commitDiffTab = program.detailState.commitDiffTab
 	model.wordWrapEnabled = program.detailWordWrapEnabled()
+	model.diffSplitViewEnabled = program.detailDiffSplitViewEnabled()
 	model.loadingSpinner = program.loadingSpinnerFrame()
 	model.markdownRenderer = program.markdownRenderer
 	model.connectedUserLogin = program.currentConnectedUserLogin()

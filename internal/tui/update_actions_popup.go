@@ -43,6 +43,9 @@ func (program *Program) applyActionsPopupRequestedMessage(requested Msg) []Cmd {
 	case MsgToggleDetailWordWrapRequested:
 		program.applyToggleDetailWordWrapRequested()
 		return nil
+	case MsgToggleDetailDiffSplitViewRequested:
+		program.applyToggleDetailDiffSplitViewRequested()
+		return nil
 	case MsgOpenAssigneePickerRequested:
 		return program.applyOpenAssigneePickerRequested(actual)
 	case MsgToggleAssigneePickerSelectionRequested:

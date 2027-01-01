@@ -165,6 +165,7 @@ func TestActionsPopup_GivenConnectedUserDetail_WhenOpening_ThenItShowsTheGlobalA
 	then_popupBufferContainsOrderedActionLines(t, popupView.Buffer(), []string{
 		"Display",
 		actionsPopupLabel(actionsPopupWordWrapIcon, disableDetailWordWrapActionTitle),
+		actionsPopupLabel(actionsPopupSplitDiffViewIcon, enableDiffSplitViewActionTitle),
 		actionsPopupLabel(actionsPopupChangeThemeIcon, themePickerActionTitle),
 		"Cache",
 		actionsPopupLabel(actionsPopupRefreshPullRequestIcon, pullRequestListRefreshActionTitle),

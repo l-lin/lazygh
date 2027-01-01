@@ -40,7 +40,7 @@ internal/tui
 
 Two child models now own the hot detail and review transitions:
 
-- `detailStateModel` owns active tab, wrap width, cursor placement, prefix and visual cleanup, viewport sync, search sync, the single optional browser commit-diff tab state, and the raw file tab list. The commit-diff tab state records the current PR identity, the selected commit OID, and the short label shown in the tab chrome. The raw file tab list (`rawFileTabsState`) records one pull-request key plus one entry per open raw file, with a per-tab load status, content, or error message. The list is the session cache and the in-flight tracker; there is no separate raw-file cache.
+- `detailStateModel` owns active tab, wrap width, the split diff view toggle, cursor placement, prefix and visual cleanup, viewport sync, search sync, the single optional browser commit-diff tab state, and the raw file tab list. The commit-diff tab state records the current PR identity, the selected commit OID, and the short label shown in the tab chrome. The raw file tab list (`rawFileTabsState`) records one pull-request key plus one entry per open raw file, with a per-tab load status, content, or error message. The list is the session cache and the in-flight tracker; there is no separate raw-file cache.
 - `reviewSessionState` owns lifecycle summary plus file-tree selection and collapsed file or thread state.
 
 Smaller state bags follow the same value-transition rule:

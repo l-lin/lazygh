@@ -7,6 +7,7 @@ type pullRequestDetailDocumentCacheKey struct {
 	tab            DetailTab
 	variant        string
 	width          int
+	splitView      bool
 }
 
 func (program *Program) pullRequestDetailDocumentForKey(key pullRequestDetailDocumentCacheKey) (detailDocument, bool) {

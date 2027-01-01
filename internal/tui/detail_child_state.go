@@ -25,6 +25,15 @@ func (state detailStateModel) withWordWrapToggled() detailStateModel {
 	return state.withWordWrapEnabled(!state.wordWrapEnabled())
 }
 
+func (state detailStateModel) withDiffSplitViewEnabled(enabled bool) detailStateModel {
+	state.diffSplitViewEnabled = enabled
+	return state
+}
+
+func (state detailStateModel) withDiffSplitViewToggled() detailStateModel {
+	return state.withDiffSplitViewEnabled(!state.diffSplitViewEnabled)
+}
+
 func (state detailStateModel) withActiveTab(tab detailTabID) detailStateModel {
 	state.activeTab = tab
 	return state

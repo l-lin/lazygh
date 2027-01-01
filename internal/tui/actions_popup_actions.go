@@ -38,9 +38,12 @@ func (program *Program) currentGlobalActionsPopupActions() []actionsPopupAction 
 	if action, ok := program.currentRecentErrorsActionsPopupAction(); ok {
 		actions = append(actions, actionsPopupGrouped(actionsPopupGroupErrors, action)...)
 	}
-	displayActions := make([]actionsPopupAction, 0, 2)
+	displayActions := make([]actionsPopupAction, 0, 3)
 	if wrapAction, ok := program.currentDetailWordWrapAction(); ok {
 		displayActions = append(displayActions, wrapAction)
+	}
+	if splitViewAction, ok := program.currentDetailDiffSplitViewAction(); ok {
+		displayActions = append(displayActions, splitViewAction)
 	}
 	displayActions = append(displayActions, program.changeThemeActionsPopupAction())
 	actions = append(actions, actionsPopupGrouped(actionsPopupGroupDisplay, displayActions...)...)

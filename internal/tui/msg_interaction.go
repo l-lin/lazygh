@@ -89,6 +89,8 @@ type MsgCloseDetailRequested struct{}
 
 type MsgToggleDetailWordWrapRequested struct{}
 
+type MsgToggleDetailDiffSplitViewRequested struct{}
+
 type MsgStartReviewFileTreeSearch struct {
 	Query string
 }
@@ -403,6 +405,7 @@ func (MsgAdvancePullRequestTab) isMsg()                        {}
 func (MsgOpenDetailRequested) isMsg()                          {}
 func (MsgCloseDetailRequested) isMsg()                         {}
 func (MsgToggleDetailWordWrapRequested) isMsg()                {}
+func (MsgToggleDetailDiffSplitViewRequested) isMsg()           {}
 func (MsgStartReviewFileTreeSearch) isMsg()                    {}
 func (MsgSubmitReviewFileTreeSearch) isMsg()                   {}
 func (MsgCancelReviewFileTreeSearch) isMsg()                   {}

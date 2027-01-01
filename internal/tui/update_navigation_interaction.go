@@ -98,6 +98,19 @@ func (program *Program) applyToggleDetailWordWrapRequested() {
 	program.closeActionsPopupForAcceptedRequest()
 }
 
+func (program *Program) applyToggleDetailDiffSplitViewRequested() {
+	// Same focus and visibility guard as word wrap.
+	if program == nil || program.model == nil || program.model.Focus() != FocusDetailView || !program.model.PaneVisible(FocusDetailView) {
+		return
+	}
+
+	program.toggleDetailDiffSplitViewState()
+	program.invalidatePullRequestDetailDocumentCache()
+	program.invalidateReviewDiffRenderCache()
+	program.setFeedback(program.model.Focus(), diffSplitViewFeedbackMessage(program.detailDiffSplitViewEnabled()))
+	program.closeActionsPopupForAcceptedRequest()
+}
+
 func (program *Program) applySearchDraftChanged(message MsgSearchDraftChanged) {
 	program.model.UpdateSearchDraft(message.Query)
 }

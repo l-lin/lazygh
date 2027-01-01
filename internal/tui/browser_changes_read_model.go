@@ -5,15 +5,16 @@ import (
 )
 
 type browserChangesReadModel struct {
-	sectionScopeKey    string
-	files              []reviewDiffFile
-	selection          detailCursorSelection
-	renderedRows       []reviewDiffRenderedRow
-	renderer           MarkdownRenderer
-	wordWrapEnabled    bool
-	connectedUserLogin string
-	collapsedFileIDs   map[string]bool
-	collapsedThreadIDs map[string]bool
+	sectionScopeKey      string
+	files                []reviewDiffFile
+	selection            detailCursorSelection
+	renderedRows         []reviewDiffRenderedRow
+	renderer             MarkdownRenderer
+	wordWrapEnabled      bool
+	diffSplitViewEnabled bool
+	connectedUserLogin   string
+	collapsedFileIDs     map[string]bool
+	collapsedThreadIDs   map[string]bool
 }
 
 func (model browserChangesReadModel) filePathAtCursor() (string, bool) {
@@ -91,10 +92,26 @@ func (model browserChangesReadModel) syncPlanForThread(threadID string) detailVi
 }
 
 func (model browserChangesReadModel) detailDocument() detailDocument {
-	return newBrowserChangesDetailDocumentWithWordWrap(model.renderedRows, maxInt(model.selection.document.width, 1), model.wordWrapEnabled)
+	return newBrowserChangesDetailDocumentWithWordWrap(model.renderedRows, maxInt(model.selection.document.width, 1), model.detailDocumentWordWrapEnabled())
+}
+
+// detailDocumentWordWrapEnabled keeps split rows on one screen row.
+func (model browserChangesReadModel) detailDocumentWordWrapEnabled() bool {
+	return reviewDiffDocumentWordWrap(model.diffSplitViewEnabled, model.wordWrapEnabled)
 }
 
 func (model browserChangesReadModel) buildRenderedRows() []reviewDiffRenderedRow {
+	if model.diffSplitViewEnabled {
+		return buildPullRequestChangesSplitRows(
+			model.files,
+			model.renderer,
+			maxInt(model.selection.document.width, 1),
+			model.wordWrapEnabled,
+			model.collapsedThreadIDs,
+			model.collapsedFileIDs,
+			model.connectedUserLogin,
+		)
+	}
 	return buildPullRequestChangesRenderedRowsForViewerWithWordWrap(
 		model.files,
 		model.renderer,

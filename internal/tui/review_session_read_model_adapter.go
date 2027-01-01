@@ -37,6 +37,7 @@ func (program *Program) buildReviewSessionReadModel() reviewSessionReadModel {
 		story:                         state.story,
 		detailWrapWidth:               program.detailState.wrapWidth,
 		wordWrapEnabled:               program.detailWordWrapEnabled(),
+		diffSplitViewEnabled:          program.detailDiffSplitViewEnabled(),
 		markdownRenderer:              program.markdownRenderer,
 		connectedUserLogin:            program.currentConnectedUserLogin(),
 		loadingSpinner:                program.loadingSpinnerFrame(),

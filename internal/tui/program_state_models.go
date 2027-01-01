@@ -14,13 +14,14 @@ type startupStateModel struct {
 }
 
 type detailStateModel struct {
-	wrapWidth        int
-	wordWrapDisabled bool
-	activeTab        detailTabID
-	commitDiffTab    commitDiffTabState
-	rawFileTabs      rawFileTabsState
-	lastIdentity     string
-	viewState        detailViewState
+	wrapWidth            int
+	wordWrapDisabled     bool
+	diffSplitViewEnabled bool
+	activeTab            detailTabID
+	commitDiffTab        commitDiffTabState
+	rawFileTabs          rawFileTabsState
+	lastIdentity         string
+	viewState            detailViewState
 }
 
 type overlayStateModel struct {

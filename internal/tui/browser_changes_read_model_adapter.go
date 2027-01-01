@@ -44,15 +44,16 @@ func (program *Program) currentBrowserChangesReadModel(summary any, detailDocume
 
 	selection := currentDetailCursorSelectionFor(detailDocument, program.detailState.viewState)
 	model := browserChangesReadModel{
-		sectionScopeKey:    pullRequestDetailKey(summaryValue.Repository, summaryValue.Number),
-		files:              append([]reviewDiffFile(nil), result.data.Files...),
-		selection:          selection,
-		renderedRows:       copyReviewDiffRenderedRows(program.currentPullRequestChangesRenderedRows(summaryValue, result.data.Files, maxInt(selection.document.width, 1))),
-		renderer:           program.markdownRenderer,
-		wordWrapEnabled:    program.detailWordWrapEnabled(),
-		connectedUserLogin: program.currentConnectedUserLogin(),
-		collapsedFileIDs:   program.browserCollapsedChangesFileIDs(summaryValue, result.data.Files),
-		collapsedThreadIDs: program.browserCollapsedChangesThreadIDs(summaryValue, result.data.Files),
+		sectionScopeKey:      pullRequestDetailKey(summaryValue.Repository, summaryValue.Number),
+		files:                append([]reviewDiffFile(nil), result.data.Files...),
+		selection:            selection,
+		renderedRows:         copyReviewDiffRenderedRows(program.currentPullRequestChangesRenderedRows(summaryValue, result.data.Files, maxInt(selection.document.width, 1))),
+		renderer:             program.markdownRenderer,
+		wordWrapEnabled:      program.detailWordWrapEnabled(),
+		diffSplitViewEnabled: program.detailDiffSplitViewEnabled(),
+		connectedUserLogin:   program.currentConnectedUserLogin(),
+		collapsedFileIDs:     program.browserCollapsedChangesFileIDs(summaryValue, result.data.Files),
+		collapsedThreadIDs:   program.browserCollapsedChangesThreadIDs(summaryValue, result.data.Files),
 	}
 	return model, true
 }
@@ -68,15 +69,16 @@ func (program *Program) currentCommitDiffReadModel(pullRequestKey string, commit
 
 	selection := currentDetailCursorSelectionFor(detailDocument, program.detailState.viewState)
 	model := browserChangesReadModel{
-		sectionScopeKey:    commitDiffCacheKey(pullRequestKey, commitOID),
-		files:              append([]reviewDiffFile(nil), result.data.Files...),
-		selection:          selection,
-		renderedRows:       copyReviewDiffRenderedRows(program.currentCommitDiffRenderedRows(pullRequestKey, commitOID, result.data.Files, maxInt(selection.document.width, 1))),
-		renderer:           program.markdownRenderer,
-		wordWrapEnabled:    program.detailWordWrapEnabled(),
-		connectedUserLogin: program.currentConnectedUserLogin(),
-		collapsedFileIDs:   program.browserCollapsedCommitDiffFileIDs(pullRequestKey, commitOID, result.data.Files),
-		collapsedThreadIDs: program.browserCollapsedCommitDiffThreadIDs(pullRequestKey, commitOID, result.data.Files),
+		sectionScopeKey:      commitDiffCacheKey(pullRequestKey, commitOID),
+		files:                append([]reviewDiffFile(nil), result.data.Files...),
+		selection:            selection,
+		renderedRows:         copyReviewDiffRenderedRows(program.currentCommitDiffRenderedRows(pullRequestKey, commitOID, result.data.Files, maxInt(selection.document.width, 1))),
+		renderer:             program.markdownRenderer,
+		wordWrapEnabled:      program.detailWordWrapEnabled(),
+		diffSplitViewEnabled: program.detailDiffSplitViewEnabled(),
+		connectedUserLogin:   program.currentConnectedUserLogin(),
+		collapsedFileIDs:     program.browserCollapsedCommitDiffFileIDs(pullRequestKey, commitOID, result.data.Files),
+		collapsedThreadIDs:   program.browserCollapsedCommitDiffThreadIDs(pullRequestKey, commitOID, result.data.Files),
 	}
 	return model, true
 }

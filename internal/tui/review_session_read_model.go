@@ -19,6 +19,7 @@ type reviewSessionReadModel struct {
 	story                         reviewStoryData
 	detailWrapWidth               int
 	wordWrapEnabled               bool
+	diffSplitViewEnabled          bool
 	markdownRenderer              MarkdownRenderer
 	connectedUserLogin            string
 	loadingSpinner                string
@@ -57,6 +58,9 @@ func (model reviewSessionReadModel) detailContent() string {
 	selectedFile, ok := model.selectedDiffFile()
 	if !ok {
 		return model.noDiffDetail()
+	}
+	if model.diffSplitViewEnabled {
+		return reviewDiffRenderedRowsText(buildReviewDiffSplitFileRows(selectedFile, model.markdownRenderer, model.detailWrapWidth, model.wordWrapEnabled, model.collapsedThreadIDs, model.connectedUserLogin))
 	}
 	return renderReviewDiffFileWithCollapsedThreadsForViewerAndWordWrap(selectedFile, model.markdownRenderer, model.detailWrapWidth, model.wordWrapEnabled, model.collapsedThreadIDs, model.connectedUserLogin)
 }

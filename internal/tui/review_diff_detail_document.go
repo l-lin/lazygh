@@ -33,9 +33,15 @@ func reviewDiffDetailDocumentLine(row reviewDiffRenderedRow) detailDocumentLine 
 	// gutter rail (indent + '│') in the non-selectable prefix, so the cursor
 	// cannot move into the gutter. Rows without a prefix keep the whole line
 	// in the body.
+	//
+	// A split row carries its own prefix width: the first '│' is the left cell
+	// border, not the end of the prefix, so the scan below cannot find it.
 	prefixColumns := row.GutterRailColumns
 	if row.Kind == reviewDiffRenderedRowKindDiffLine {
-		prefixColumns = reviewDiffStyledLineBodyStartColumn(styledLine)
+		prefixColumns = row.SplitBodyStartColumn
+		if prefixColumns == 0 {
+			prefixColumns = reviewDiffStyledLineBodyStartColumn(styledLine)
+		}
 	}
 	if prefixColumns > 0 {
 		prefix, body := splitStyledTextLine(styledLine, prefixColumns)

@@ -128,6 +128,7 @@ const (
 	actionsPopupViewRawFileIcon              = iconFile
 	actionsPopupCloseRawFileTabIcon          = iconDelete
 	actionsPopupWordWrapIcon                 = iconDescription
+	actionsPopupSplitDiffViewIcon            = iconChanges
 	actionsPopupRefreshPullRequestIcon       = iconRefresh
 	actionsPopupReviewApproveIcon            = iconReviewApprove
 	actionsPopupReviewCommentIcon            = iconReviewComment

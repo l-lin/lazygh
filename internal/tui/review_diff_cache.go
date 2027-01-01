@@ -9,6 +9,7 @@ type reviewDiffRenderCacheKey struct {
 	filePath           string
 	width              int
 	collapsedSignature uint64
+	splitView          bool
 }
 
 type reviewDiffRenderCacheEntry struct {
@@ -25,6 +26,7 @@ func (program *Program) reviewDiffRenderKey(file reviewDiffFile, width int) revi
 		filePath:           strings.TrimSpace(file.Path),
 		width:              width,
 		collapsedSignature: reviewDiffCollapsedStateSignature(file, program.navigationState.reviewSession.collapsedThreadIDs),
+		splitView:          program.detailDiffSplitViewEnabled(),
 	}
 	if !program.reviewModeActive() {
 		return key

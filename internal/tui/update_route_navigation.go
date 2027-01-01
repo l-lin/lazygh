@@ -16,6 +16,9 @@ func (program *Program) routeBrowserAndReviewNavigation(msg Msg) updateResult {
 	case MsgToggleDetailWordWrapRequested:
 		program.applyToggleDetailWordWrapRequested()
 		return handledUpdate(nil)
+	case MsgToggleDetailDiffSplitViewRequested:
+		program.applyToggleDetailDiffSplitViewRequested()
+		return handledUpdate(nil)
 	case MsgStartReviewFileTreeSearch:
 		program.applyStartReviewFileTreeSearch(actual)
 		return handledUpdate(nil)

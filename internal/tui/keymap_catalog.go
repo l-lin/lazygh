@@ -289,6 +289,7 @@ func (program *Program) buildKeybindingActions(context keybindingContext) []keyb
 		sharedKeybindingActionFor(keymapScopeCursor, "open_link_under_cursor", []string{viewDetailName}, program.openLinkUnderCursor),
 		configuredKeybindingActionFor(keymapScopeCursor, "display_commit_changes", []string{viewDetailName}, program.displayCommitChangesShortcut),
 		configuredKeybindingActionFor(keymapScopeCursor, "toggle_word_wrap", []string{viewDetailName}, program.toggleDetailWordWrap),
+		configuredKeybindingActionFor(keymapScopeCursor, "toggle_diff_split_view", []string{viewDetailName}, program.toggleDetailDiffSplitView),
 		configuredKeybindingActionFor(keymapScopeCursor, "search_word_under_cursor_forward", []string{viewDetailName}, program.searchWordUnderCursorForward),
 		configuredKeybindingActionFor(keymapScopeCursor, "search_word_under_cursor_backward", []string{viewDetailName}, program.searchWordUnderCursorBackward),
 		sharedKeybindingActionFor(keymapScopeCursor, "move_cursor_to_bottom", []string{viewDetailName}, program.moveDetailCursorToBottom),

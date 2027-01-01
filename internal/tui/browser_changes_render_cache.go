@@ -2,7 +2,7 @@ package tui
 
 import "strings"
 
-func pullRequestChangesRenderedRowsCacheKey(summary any, width int) (pullRequestDetailDocumentCacheKey, bool) {
+func pullRequestChangesRenderedRowsCacheKey(summary any, width int, splitView bool) (pullRequestDetailDocumentCacheKey, bool) {
 	if width < 1 {
 		return pullRequestDetailDocumentCacheKey{}, false
 	}
@@ -17,10 +17,10 @@ func pullRequestChangesRenderedRowsCacheKey(summary any, width int) (pullRequest
 		return pullRequestDetailDocumentCacheKey{}, false
 	}
 
-	return pullRequestDetailDocumentCacheKey{pullRequestKey: pullRequestKey, tab: ChangesDetailTab, width: width}, true
+	return pullRequestDetailDocumentCacheKey{pullRequestKey: pullRequestKey, tab: ChangesDetailTab, width: width, splitView: splitView}, true
 }
 
-func commitDiffRenderedRowsCacheKey(pullRequestKey string, commitOID string, width int) (pullRequestDetailDocumentCacheKey, bool) {
+func commitDiffRenderedRowsCacheKey(pullRequestKey string, commitOID string, width int, splitView bool) (pullRequestDetailDocumentCacheKey, bool) {
 	if width < 1 {
 		return pullRequestDetailDocumentCacheKey{}, false
 	}
@@ -29,7 +29,7 @@ func commitDiffRenderedRowsCacheKey(pullRequestKey string, commitOID string, wid
 	if trimmedPullRequestKey == "" || trimmedCommitOID == "" {
 		return pullRequestDetailDocumentCacheKey{}, false
 	}
-	return pullRequestDetailDocumentCacheKey{pullRequestKey: trimmedPullRequestKey, tab: CommitChangesDetailTab, variant: trimmedCommitOID, width: width}, true
+	return pullRequestDetailDocumentCacheKey{pullRequestKey: trimmedPullRequestKey, tab: CommitChangesDetailTab, variant: trimmedCommitOID, width: width, splitView: splitView}, true
 }
 
 func (program *Program) pullRequestChangesRenderedRowsForKey(key pullRequestDetailDocumentCacheKey) ([]reviewDiffRenderedRow, bool) {
