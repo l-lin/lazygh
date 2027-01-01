@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestGlamourMarkdownRenderer_GivenRex_WhenRendering_ThenEnableImagesAndMermaid(t *testing.T) {
@@ -214,4 +216,20 @@ type fakeGraphicsTerminal struct {
 func (terminal *fakeGraphicsTerminal) WriteGraphicsCommand(command string) error {
 	terminal.commands = append(terminal.commands, command)
 	return nil
+}
+
+func TestRenderInlineCommentBody_GivenAnImageWithALongURL_WhenRenderingNarrow_ThenItWrapsTheFallbackURL(t *testing.T) {
+	const url = "https://github.com/doctolib/ai-autopilot/blob/main/docs/assets/autopilot-rounded.png?raw=true"
+	markdown := "### <img src=\"" + url + "\" alt=\"✈️\" width=\"20\" height=\"20\" align=\"top\"> Autopilot\n"
+
+	actual := ansi.Strip(renderInlineCommentBody(markdown, nil, 25))
+
+	for _, line := range strings.Split(actual, "\n") {
+		if ansi.StringWidth(line) > 25 {
+			t.Fatalf("expected every line to fit width 25, actual %q", actual)
+		}
+	}
+	if !strings.Contains(actual, "Autopilot") {
+		t.Fatalf("expected the heading text to stay visible, actual %q", actual)
+	}
 }

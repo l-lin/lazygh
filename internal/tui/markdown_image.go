@@ -178,13 +178,13 @@ func replaceRenderedMarkdownImages(rendered string, width int, imageStore detail
 			continue
 		}
 
-		available := width
+		// Glamour wrapped the text before the token existed, so wrap the
+		// fallback to the space left on the line and indent continuations.
 		indent := 0
-		if strings.HasPrefix(imageToken.imageURL, "mermaid:") {
-			prefix := rendered[strings.LastIndexByte(rendered[:index], '\n')+1 : index]
-			indent = ansi.StringWidth(prefix)
-			available -= indent
+		if lineStart := strings.LastIndexByte(rendered[:index], '\n') + 1; lineStart < index {
+			indent = ansi.StringWidth(rendered[lineStart:index])
 		}
+		available := width - indent
 		block := renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, available, imageStore, imageProtocol, terminalCellSize)
 		if indent > 0 {
 			block = strings.ReplaceAll(block, "\n", "\n"+strings.Repeat(" ", indent))
@@ -261,7 +261,7 @@ func consumeFollowingGlamourImageURLToken(rendered string, startIndex int) (stri
 }
 
 func renderRenderedMarkdownImageBlock(altText string, imageURL string, width int, imageStore detailImageStore, imageProtocol detailImageProtocol, terminalCellSize terminalCellSizeProvider) string {
-	fallback := renderMarkdownImageFallback(altText, imageURL)
+	fallback := renderRenderedMarkdownImageFallbackWithinWidth(altText, imageURL, width)
 	if imageStore == nil || strings.TrimSpace(imageURL) == "" || imageProtocol == nil || !imageProtocol.Supported() {
 		return fallback
 	}
@@ -300,6 +300,17 @@ func renderRenderedMarkdownImageBlock(altText string, imageURL string, width int
 
 func renderMarkdownImageFallback(altText string, imageURL string) string {
 	return strings.Join(filterEmptyStrings([]string{renderMarkdownImageLabel(altText), renderMarkdownImageLink(imageURL)}), " ")
+}
+
+// The fallback substitutes image tokens after Glamour wrapped the text, so
+// long URLs would otherwise hard-wrap at the pane edge. Wrap them to the
+// available width; a URL has no spaces, so a hardwrap is the only fit.
+func renderRenderedMarkdownImageFallbackWithinWidth(altText, imageURL string, width int) string {
+	fallback := renderMarkdownImageFallback(altText, imageURL)
+	if width < 1 || ansi.StringWidth(fallback) <= width {
+		return fallback
+	}
+	return ansi.Hardwrap(fallback, width, false)
 }
 
 func renderMarkdownImageLabel(altText string) string {
