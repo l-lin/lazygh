@@ -1,0 +1,17 @@
+# Pre-commit checks. Invoked by the global hook chain
+# (~/.config/git/hooks/pre-commit) which ends with `lefthook run pre-commit`.
+# Bypass with `git commit --no-verify` or LEFTHOOK=0.
+pre-commit:
+  commands:
+    gofmt:
+      # fail on unformatted Go files instead of silently rewriting them
+      glob: "*.go"
+      run: |
+        unformatted=$(gofmt -l {staged_files})
+        if [ -n "$unformatted" ]; then
+          echo "Unformatted Go files (run: mise run format):"
+          echo "$unformatted"
+          exit 1
+        fi
+    test:
+      run: mise run test
