@@ -1,26 +1,26 @@
 package tui
 
-func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) {
+func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) []Cmd {
 	if !program.reviewModeActive() {
-		return
+		if program.detailState.activeTab.isFixed(ChangesDetailTab) {
+			return program.applyChangesFileNavigation(message)
+		}
+		return nil
 	}
 
 	selectableRows, ok := program.reviewSessionFileRows()
 	if !ok || len(selectableRows) == 0 {
-		return
+		return nil
 	}
 
-	originalRow := program.navigationState.reviewSession.selectedFileTreeRow
 	program.adjustReviewSessionFileSelection(message.Delta)
-	if program.navigationState.reviewSession.selectedFileTreeRow == originalRow {
-		return
-	}
+	return nil
 }
 
-// applyCommentNavigationOutsideReview runs comment navigation on a detail tab
-// outside review mode. resolveTarget computes the target line from the
-// selected pull request summary. It returns a focus command or no commands.
-func (program *Program) applyCommentNavigationOutsideReview(tab DetailTab, message MsgMoveReviewComment, resolveTarget func(summary any) (int, bool)) []Cmd {
+// applyDetailNavigationOutsideReview moves the detail cursor on a tab outside
+// review mode. resolveTarget computes the target line from the selected pull
+// request summary. It returns a focus command or no commands.
+func (program *Program) applyDetailNavigationOutsideReview(tab DetailTab, resolveTarget func(summary any) (int, bool)) []Cmd {
 	if program.model == nil || program.model.Focus() != FocusDetailView {
 		return nil
 	}

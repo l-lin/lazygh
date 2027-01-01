@@ -164,6 +164,9 @@ func (presenter helpPresenter) localHelpEntries() []helpEntry {
 					helpEntry{Key: presenter.reviewUnresolvedCommentMotionHelpKeys(), Description: "Previous/next unresolved comment"},
 				)
 			}
+			if presenter.actionContext.ActiveDetailTab == ChangesDetailTab {
+				entries = append(entries, helpEntry{Key: presenter.reviewFileMotionHelpKeys(), Description: "Previous/next file"})
+			}
 			entries = append(entries,
 				helpEntry{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse section"},
 				helpEntry{Key: presenter.bulkFoldHelpKeys(), Description: "Close/open all folds"},

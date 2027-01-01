@@ -55,7 +55,7 @@ func browserConversationCommentNavigationTarget(document browserConversationDocu
 // applyConversationCommentNavigation jumps between comment sections in the
 // Activities tab outside review mode. It returns a focus command or no commands.
 func (program *Program) applyConversationCommentNavigation(message MsgMoveReviewComment) []Cmd {
-	return program.applyCommentNavigationOutsideReview(CommentsDetailTab, message, func(summary any) (int, bool) {
+	return program.applyDetailNavigationOutsideReview(CommentsDetailTab, func(summary any) (int, bool) {
 		result, ok := program.pullRequestDetailForSummary(summary)
 		if !ok || result.err != nil {
 			return 0, false

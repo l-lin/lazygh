@@ -35,7 +35,7 @@ func (model browserChangesReadModel) currentRenderedLine() int {
 // applyChangesCommentNavigation jumps between comment threads in the Changes
 // tab outside review mode. It returns a focus command or no commands.
 func (program *Program) applyChangesCommentNavigation(message MsgMoveReviewComment) []Cmd {
-	return program.applyCommentNavigationOutsideReview(ChangesDetailTab, message, func(summary any) (int, bool) {
+	return program.applyDetailNavigationOutsideReview(ChangesDetailTab, func(summary any) (int, bool) {
 		model, ok := program.currentBrowserChangesReadModel(summary, program.currentDetailDocument(nil))
 		if !ok {
 			return 0, false

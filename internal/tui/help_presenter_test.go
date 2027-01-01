@@ -75,6 +75,7 @@ func TestHelpPresenter_GivenChangesDetailContext_WhenListingLocalHelpEntries_The
 
 	then_helpEntriesContainKey(t, actual, "Previous/next comment", "[c/]c")
 	then_helpEntriesContainKey(t, actual, "Previous/next unresolved comment", "[C/]C")
+	then_helpEntriesContainKey(t, actual, "Previous/next file", "[[/]]")
 }
 
 func given_resolvedKeybindingAction(scope string, action string, label string) resolvedKeybindingAction {

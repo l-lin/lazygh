@@ -119,8 +119,7 @@ func (program *Program) routeNotificationReviewTreeAndSearchNavigation(msg Msg) 
 		program.applyMoveReviewSelectionToBottom()
 		return handledUpdate(nil)
 	case MsgMoveReviewFile:
-		program.applyMoveReviewFile(actual)
-		return handledUpdate(nil)
+		return handledUpdate(program.applyMoveReviewFile(actual))
 	case MsgMoveReviewComment:
 		return handledUpdate(program.applyMoveReviewComment(actual))
 	case MsgToggleReviewTreeRowVisibility:
