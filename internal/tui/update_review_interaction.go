@@ -8,6 +8,14 @@ func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) []Cmd {
 		return nil
 	}
 
+	// A raw tab owns no diff rows. Ignore the file motion from raw detail
+	// focus; file tree movement from the tree pane stays independent.
+	if program.model.Focus() == FocusDetailView {
+		if _, ok := program.activeRawFileTab(); ok {
+			return nil
+		}
+	}
+
 	selectableRows, ok := program.reviewSessionFileRows()
 	if !ok || len(selectableRows) == 0 {
 		return nil
@@ -46,6 +54,13 @@ func (program *Program) applyMoveReviewComment(message MsgMoveReviewComment) []C
 			return program.applyChangesCommentNavigation(message)
 		}
 		return program.applyConversationCommentNavigation(message)
+	}
+
+	// Never dispatch a diff focus command against a raw document, even from
+	// tree focus. The comment motion selects rows and focuses rendered lines,
+	// so a displayed raw tab rejects it before any state change.
+	if _, ok := program.activeRawFileTab(); ok {
+		return nil
 	}
 
 	target, ok := program.currentReviewCommentNavigationReadModel().target(message.Direction, message.Filter)

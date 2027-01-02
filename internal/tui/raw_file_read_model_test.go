@@ -178,3 +178,147 @@ func TestCurrentDetailDocument_GivenRawTabActiveInBrowser_WhenRendering_ThenItSh
 		t.Fatalf("expected raw browser content, actual %q", string(actual.text))
 	}
 }
+
+// given_reviewModeRawTabProgram opens a raw tab on a review whose selected
+// file carries an inline thread. The threaded diff makes the raw guard
+// observable: without it, folding and toggling would mutate that thread and
+// an inline comment would bind raw text to a diff row.
+func given_reviewModeRawTabProgram(t *testing.T, mode reviewSessionMode) *Program {
+	t.Helper()
+
+	subject := given_reviewModeProgramForRawFileTests(t, mode)
+	subject.pullRequestDiffCache["acme/widgets#42"] = pullRequestDiffResult{
+		data: buildReviewDiffData(given_reviewSessionPullRequestDiffWithComments()),
+	}
+	subject.navigationState.reviewSession.selectedFileTreeRow = 1
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+	return subject
+}
+
+// given_reviewThreadedRawFileDelivered loads ready raw content over the
+// threaded review of given_reviewModeRawTabProgram.
+func given_reviewThreadedRawFileDelivered(t *testing.T, subject *Program) *Program {
+	t.Helper()
+
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", Content: "raw review content\nline two\n"})
+	return subject
+}
+
+// reviewThreadRenderedRow returns the first rendered row that carries a
+// thread, so a test can put the cursor on a real inline comment.
+func reviewThreadRenderedRow(t *testing.T, subject *Program) int {
+	t.Helper()
+
+	file, ok := subject.selectedReviewSessionDiffFile()
+	if !ok {
+		t.Fatal("expected a selected diff file, actual none")
+	}
+	for index, row := range subject.currentReviewDiffRenderedRows(file, 80) {
+		if row.Thread != nil {
+			return index
+		}
+	}
+	t.Fatal("expected a rendered thread row, actual none")
+	return -1
+}
+
+func TestCurrentReviewDiffCursorContext_GivenRawTabDisplayed_WhenReadingContext_ThenNoDiffRowsAreReturned(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+
+	// WHEN
+	_, ok := subject.currentReviewDiffCursorContext()
+
+	// THEN
+	expected := false
+	if ok != expected {
+		t.Fatalf("expected no review diff context, actual %v", expected)
+	}
+}
+
+func TestCurrentDetailCursorReadModel_GivenRawTabDisplayed_WhenReadingModel_ThenOnlyTheSelectionIsPopulated(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+
+	// WHEN
+	model := subject.currentDetailCursorReadModel()
+
+	// THEN
+	if model.reviewDiffKnown {
+		t.Fatalf("expected no review diff context, actual known with %d rows", len(model.reviewDiffRenderedRows))
+	}
+	if model.descriptionKnown {
+		t.Fatalf("expected no description context, actual known")
+	}
+	if !strings.Contains(string(model.selection.document.text), "raw review content") {
+		t.Fatalf("expected the raw document, actual %q", string(model.selection.document.text))
+	}
+}
+
+func TestBuildDetailReadModel_GivenRawTabDisplayed_WhenReadingModel_ThenReviewDiffInputsAreSkipped(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+
+	// WHEN
+	model := subject.buildDetailReadModel(80, true)
+
+	// THEN
+	if !model.rawFileTabKnown {
+		t.Fatalf("expected the raw tab to be known, actual unknown")
+	}
+	if model.reviewDiffDocumentKnown {
+		t.Fatalf("expected no review diff document, actual known")
+	}
+}
+
+func TestCurrentDetailImageSourceReadModel_GivenRawTabDisplayed_WhenReadingModel_ThenNoImageSourceExists(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+
+	// WHEN
+	model := subject.currentDetailImageSourceReadModel()
+
+	// THEN
+	if model.reviewModeActive {
+		t.Fatalf("expected an empty image source model, actual review mode active")
+	}
+}
+
+// The raw guard must hold for every raw tab status. A loading tab has no
+// content yet and a failed tab carries an error message, but neither may
+// expose diff rows.
+func TestCurrentDetailCursorReadModel_GivenRawTabStatus_WhenReadingModel_ThenDiffContextStaysEmpty(t *testing.T) {
+	for _, status := range []rawFileTabStatus{rawFileTabLoading, rawFileTabReady, rawFileTabFailed} {
+		// GIVEN
+		subject := given_reviewModeRawTabProgram(t, reviewSessionModeDiff)
+		subject.detailState = subject.detailState.withRawFileTabStatus("acme/widgets#42", "internal/tui/render.go", status, "raw content", "gh: not found")
+
+		// WHEN
+		model := subject.currentDetailCursorReadModel()
+
+		// THEN
+		if model.reviewDiffKnown {
+			t.Fatalf("status %d: expected no review diff context, actual known", status)
+		}
+	}
+}
+
+func TestBuildDetailReadModel_GivenStoryReviewRawTabDisplayed_WhenReadingModel_ThenTheRawTabWins(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeStory))
+
+	// WHEN
+	model := subject.buildDetailReadModel(80, true)
+	document := subject.currentDetailDocument(nil)
+
+	// THEN
+	if !model.rawFileTabKnown {
+		t.Fatalf("expected the raw tab to be known, actual unknown")
+	}
+	if model.reviewDiffDocumentKnown {
+		t.Fatalf("expected no review diff document, actual known")
+	}
+	if !strings.Contains(string(document.text), "raw review content") {
+		t.Fatalf("expected raw content, actual %q", string(document.text))
+	}
+}

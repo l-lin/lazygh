@@ -82,8 +82,38 @@ func (program *Program) currentViewRawFileAction() (actionsPopupAction, bool) {
 	}, true
 }
 
+// activeRawFileTab returns the raw tab that owns the detail pane. A raw tab
+// owns the pane only when it belongs to the pull request on screen and the
+// review description does not replace the tab area. Callers use this selector
+// so a hidden raw tab never owns an action or a read model.
+//
+// It must not call currentDetailPullRequestKey: actionContext uses this
+// selector, and currentDetailPullRequestKey reaches actionContext in browser
+// mode. That chain would recurse forever.
+func (program *Program) activeRawFileTab() (rawFileTab, bool) {
+	if program == nil || program.model == nil || !program.detailState.activeTab.isRawFile() ||
+		program.reviewSessionShowsDescription() {
+		return rawFileTab{}, false
+	}
+	return program.rawFileTabFor(program.currentRawFileTabsPullRequestKey(), program.detailState.activeTab.rawFilePath)
+}
+
+// currentRawFileTabsPullRequestKey returns the pull request key that owns the
+// raw tab list shown in the tab bar, without building an action context.
+func (program *Program) currentRawFileTabsPullRequestKey() string {
+	if program.reviewModeActive() {
+		key, _ := program.reviewPullRequestDetailKey()
+		return key
+	}
+	summary, ok := program.currentPullRequestSummaryForVisibleTabs()
+	if !ok {
+		return ""
+	}
+	return pullRequestDetailKey(summary.Repository, summary.Number)
+}
+
 func (program *Program) currentCloseRawFileTabAction() (actionsPopupAction, bool) {
-	if program == nil || !program.detailState.activeTab.isRawFile() {
+	if _, ok := program.activeRawFileTab(); !ok {
 		return actionsPopupAction{}, false
 	}
 	return actionsPopupAction{
@@ -132,7 +162,8 @@ func (program *Program) applyCloseRawFileTabRequested(_ MsgCloseRawFileTabReques
 	if program == nil {
 		return nil
 	}
-	if !program.detailState.activeTab.isRawFile() {
+	tab, ok := program.activeRawFileTab()
+	if !ok {
 		return nil
 	}
 
@@ -140,7 +171,7 @@ func (program *Program) applyCloseRawFileTabRequested(_ MsgCloseRawFileTabReques
 	program.closeActionsPopupForAcceptedRequest()
 
 	pullRequestKey := program.detailState.rawFileTabs.pullRequestKey
-	filePath := program.detailState.activeTab.rawFilePath
+	filePath := tab.filePath
 	program.updateDetailState(func(state detailStateModel) detailStateModel {
 		return state.withRawFileTabClosed(pullRequestKey, filePath)
 	})

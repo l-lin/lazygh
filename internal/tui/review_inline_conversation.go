@@ -16,6 +16,11 @@ func (program *Program) toggleInlineConversationVisibilityState(detailDocument d
 	if program.model.Focus() != FocusDetailView || program.model.SearchActive() || program.model.ActionsPopupVisible() || program.modalEditorVisible() {
 		return detailViewSyncPlan{}, false
 	}
+	// A raw tab owns no conversation. fixedTabOrZero() would route it onto a
+	// fixed tab branch that mutates another document's sections.
+	if _, ok := program.activeRawFileTab(); ok {
+		return detailViewSyncPlan{}, false
+	}
 	if program.reviewModeActive() {
 		if program.reviewSessionShowsDescription() {
 			return program.toggleReviewDescriptionSectionVisibility(detailDocument)

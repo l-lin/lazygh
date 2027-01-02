@@ -31,36 +31,50 @@ func (presenter helpPresenter) localHelpEntries() []helpEntry {
 				{Key: "h/j/k/l/<up>/<down>/<left>/<right>", Description: "Move cursor"},
 				{Key: "0/$", Description: "Line start/end"},
 				{Key: "gg/G", Description: "First/last line"},
-				{Key: presenter.reviewFileMotionHelpKeys(), Description: "Previous/next file"},
-				{Key: presenter.reviewCommentMotionHelpKeys(), Description: "Previous/next comment"},
-				{Key: presenter.reviewUnresolvedCommentMotionHelpKeys(), Description: "Previous/next unresolved comment"},
-				{Key: presenter.helpViewportPlacementKeysOrFallback("zt", "zz", "zb", keybindingActionID{scope: keymapScopeCursor, action: "place_cursor_at_viewport_top"}, keybindingActionID{scope: keymapScopeCursor, action: "recenter_cursor"}, keybindingActionID{scope: keymapScopeCursor, action: "place_cursor_at_viewport_bottom"}), Description: "Cursor to top/center/bottom"},
-				{Key: presenter.wordMotionHelpKeys(keymapScopeCursor), Description: "Next/end/previous word/WORD"},
+			}
+			// A raw tab owns no diff rows, so the diff motions and inline
+			// actions do not apply to it.
+			if !actionContext.ActiveRawFileTab {
+				entries = append(entries,
+					helpEntry{Key: presenter.reviewFileMotionHelpKeys(), Description: "Previous/next file"},
+					helpEntry{Key: presenter.reviewCommentMotionHelpKeys(), Description: "Previous/next comment"},
+					helpEntry{Key: presenter.reviewUnresolvedCommentMotionHelpKeys(), Description: "Previous/next unresolved comment"},
+				)
+			}
+			entries = append(entries,
+				helpEntry{Key: presenter.helpViewportPlacementKeysOrFallback("zt", "zz", "zb", keybindingActionID{scope: keymapScopeCursor, action: "place_cursor_at_viewport_top"}, keybindingActionID{scope: keymapScopeCursor, action: "recenter_cursor"}, keybindingActionID{scope: keymapScopeCursor, action: "place_cursor_at_viewport_bottom"}), Description: "Cursor to top/center/bottom"},
+				helpEntry{Key: presenter.wordMotionHelpKeys(keymapScopeCursor), Description: "Next/end/previous word/WORD"},
 				presenter.characterMotionHelpEntry(),
 				presenter.repeatCharacterMotionHelpEntry(),
-				{Key: "n/N", Description: "Next/previous match"},
-				{Key: presenter.helpKeysOrFallback("<c-w>", keybindingActionID{scope: keymapScopeCursor, action: "toggle_word_wrap"}), Description: detailWordWrapHelpLabel},
-				{Key: presenter.helpKeysOrFallback("<c-t>", keybindingActionID{scope: keymapScopeCursor, action: "toggle_diff_split_view"}), Description: diffSplitViewHelpLabel},
-				{Key: "v/V", Description: "Start char/line visual selection"},
-				{Key: presenter.helpKeysOrFallback("o", keybindingActionID{scope: keymapScopeCursor, action: "move_cursor_to_other_end"}), Description: "Move cursor to other end of selection"},
-				{Key: presenter.helpKeysOrFallback("y", keybindingActionID{scope: keymapScopeCursor, action: "start_yank"}), Description: "Start yank with motion"},
+				helpEntry{Key: "n/N", Description: "Next/previous match"},
+				helpEntry{Key: presenter.helpKeysOrFallback("<c-w>", keybindingActionID{scope: keymapScopeCursor, action: "toggle_word_wrap"}), Description: detailWordWrapHelpLabel},
+				helpEntry{Key: presenter.helpKeysOrFallback("<c-t>", keybindingActionID{scope: keymapScopeCursor, action: "toggle_diff_split_view"}), Description: diffSplitViewHelpLabel},
+				helpEntry{Key: "v/V", Description: "Start char/line visual selection"},
+				helpEntry{Key: presenter.helpKeysOrFallback("o", keybindingActionID{scope: keymapScopeCursor, action: "move_cursor_to_other_end"}), Description: "Move cursor to other end of selection"},
+				helpEntry{Key: presenter.helpKeysOrFallback("y", keybindingActionID{scope: keymapScopeCursor, action: "start_yank"}), Description: "Start yank with motion"},
 				pullRequestBrowserHelpEntry(presenter.keyResolver, keymapScopePullRequests),
-				reviewInlineCommentHelpEntry(presenter.keyResolver),
-				{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse conversation"},
-				{Key: presenter.bulkFoldHelpKeys(), Description: "Close/open all folds"},
-				{Key: presenter.helpKeysOrFallback("a", keybindingActionID{scope: keymapScopeGlobal, action: "open_actions_popup"}), Description: "Actions"},
+			)
+			if !actionContext.ActiveRawFileTab {
+				entries = append(entries, reviewInlineCommentHelpEntry(presenter.keyResolver))
+				entries = append(entries,
+					helpEntry{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse conversation"},
+					helpEntry{Key: presenter.bulkFoldHelpKeys(), Description: "Close/open all folds"},
+				)
+			}
+			entries = append(entries,
+				helpEntry{Key: presenter.helpKeysOrFallback("a", keybindingActionID{scope: keymapScopeGlobal, action: "open_actions_popup"}), Description: "Actions"},
 				presenter.refreshHelpEntry("Refresh PR"),
 				pullRequestBranchYankHelpEntry(presenter.keyResolver, keymapScopePullRequests),
 				pullRequestYankHelpEntry(presenter.keyResolver, keymapScopePullRequests),
-				{Key: presenter.helpKeysOrFallback("<c-d>", keybindingActionID{scope: keymapScopeMain, action: "page_down"}), Description: "Half-page down + recenter"},
-				{Key: presenter.helpKeysOrFallback("<c-u>", keybindingActionID{scope: keymapScopeMain, action: "page_up"}), Description: "Half-page up + recenter"},
-				{Key: presenter.helpKeysOrFallback("<c-f>/pagedown", keybindingActionID{scope: keymapScopeMain, action: "full_page_down"}), Description: "Full-page down"},
-				{Key: presenter.helpKeysOrFallback("<c-b>/pageup", keybindingActionID{scope: keymapScopeMain, action: "full_page_up"}), Description: "Full-page up"},
-				{Key: "+/-", Description: "Toggle fullscreen"},
-				{Key: presenter.helpKeysOrFallback("/", keybindingActionID{scope: keymapScopeMain, action: "open_search"}), Description: "Search diff"},
+				helpEntry{Key: presenter.helpKeysOrFallback("<c-d>", keybindingActionID{scope: keymapScopeMain, action: "page_down"}), Description: "Half-page down + recenter"},
+				helpEntry{Key: presenter.helpKeysOrFallback("<c-u>", keybindingActionID{scope: keymapScopeMain, action: "page_up"}), Description: "Half-page up + recenter"},
+				helpEntry{Key: presenter.helpKeysOrFallback("<c-f>/pagedown", keybindingActionID{scope: keymapScopeMain, action: "full_page_down"}), Description: "Full-page down"},
+				helpEntry{Key: presenter.helpKeysOrFallback("<c-b>/pageup", keybindingActionID{scope: keymapScopeMain, action: "full_page_up"}), Description: "Full-page up"},
+				helpEntry{Key: "+/-", Description: "Toggle fullscreen"},
+				helpEntry{Key: presenter.helpKeysOrFallback("/", keybindingActionID{scope: keymapScopeMain, action: "open_search"}), Description: "Search diff"},
 				presenter.searchWordUnderCursorHelpEntry(),
-				{Key: "<esc>/q", Description: "Exit visual / return"},
-			}
+				helpEntry{Key: "<esc>/q", Description: "Exit visual / return"},
+			)
 			if presenter.inlineCommentReplyAvailable {
 				entries = append(entries, inlineCommentReplyHelpEntry(presenter.keyResolver))
 			}
@@ -167,9 +181,13 @@ func (presenter helpPresenter) localHelpEntries() []helpEntry {
 			if presenter.actionContext.ActiveDetailTab == ChangesDetailTab {
 				entries = append(entries, helpEntry{Key: presenter.reviewFileMotionHelpKeys(), Description: "Previous/next file"})
 			}
+			if !actionContext.ActiveRawFileTab {
+				entries = append(entries,
+					helpEntry{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse section"},
+					helpEntry{Key: presenter.bulkFoldHelpKeys(), Description: "Close/open all folds"},
+				)
+			}
 			entries = append(entries,
-				helpEntry{Key: presenter.inlineConversationToggleHelpKeys(), Description: "Expand/collapse section"},
-				helpEntry{Key: presenter.bulkFoldHelpKeys(), Description: "Close/open all folds"},
 				helpEntry{Key: presenter.helpKeysOrFallback("[", keybindingActionID{scope: keymapScopeGlobal, action: "previous_tab"}), Description: "Previous detail tab"},
 				helpEntry{Key: presenter.helpKeysOrFallback("]", keybindingActionID{scope: keymapScopeGlobal, action: "next_tab"}), Description: "Next detail tab"},
 			)

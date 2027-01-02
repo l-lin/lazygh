@@ -176,12 +176,13 @@ func (context ActionContext) ShowsPullRequestDescription() bool {
 
 func (program *Program) actionContext() ActionContext {
 	state := program.screenState()
+	_, rawFileTabActive := program.activeRawFileTab()
 	return ActionContext{
 		Mode:             state.Mode,
 		ActiveView:       state.ActiveView(),
 		MainView:         program.mainViewResolver(),
 		ActiveDetailTab:  program.detailState.activeTab.fixedTabOrZero(),
-		ActiveRawFileTab: program.detailState.activeTab.isRawFile(),
+		ActiveRawFileTab: rawFileTabActive,
 	}
 }
 

@@ -26,13 +26,14 @@ func (program *Program) previousDetailTab(gui *gocui.Gui, view *gocui.View) erro
 }
 
 // detailTabNavigationAllowed gates the previous_tab/next_tab keys. Browser
-// mode requires the detail tab bar. Review modes always show the review tab bar.
+// mode requires the detail tab bar. Review modes show the review tab bar
+// except on the review description, which replaces the tab area.
 func (program *Program) detailTabNavigationAllowed() bool {
 	if program.overlayState.helpVisible || program.model.SearchActive() {
 		return false
 	}
 	if program.modeDescriptor().Mode() != ScreenModeBrowser {
-		return true
+		return !program.reviewSessionShowsDescription()
 	}
 	return program.shouldShowPullRequestDetailTabs()
 }

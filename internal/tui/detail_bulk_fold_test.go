@@ -361,3 +361,101 @@ func TestSetAllBrowserDetailFolds_GivenRawFileTabActive_WhenFolding_ThenItChange
 		t.Fatalf("expected no fold plan for the raw tab %v, actual %v", expected, ok)
 	}
 }
+
+func TestSetAllDetailFolds_GivenRawTabDisplayedOverAThread_WhenFolding_ThenNoPlanIsReturnedAndThreadsStayOpen(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.model.FocusDetailView()
+
+	// WHEN
+	_, ok := subject.setAllDetailFolds(subject.currentDetailDocument(nil), true)
+
+	// THEN
+	expected := false
+	if ok != expected {
+		t.Fatalf("expected no fold plan, actual %v", expected)
+	}
+	if actual := len(subject.navigationState.reviewSession.collapsedThreadIDs); actual != 0 {
+		t.Fatalf("expected no collapsed thread, actual %d", actual)
+	}
+	if !subject.detailState.activeTab.isRawFile() {
+		t.Fatalf("expected the raw tab to stay active, actual %v", subject.detailState.activeTab)
+	}
+}
+
+func TestToggleInlineConversationVisibilityState_GivenRawTabDisplayedOverAThread_WhenToggling_ThenNoPlanIsReturnedAndTheThreadStaysOpen(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.model.FocusDetailView()
+	subject.detailState.viewState.cursor.line = reviewThreadRenderedRow(t, subject)
+
+	// WHEN
+	_, ok := subject.toggleInlineConversationVisibilityState(subject.currentDetailDocument(nil))
+
+	// THEN
+	expected := false
+	if ok != expected {
+		t.Fatalf("expected no plan, actual %v", expected)
+	}
+	if actual := len(subject.navigationState.reviewSession.collapsedThreadIDs); actual != 0 {
+		t.Fatalf("expected the thread to stay open, actual %d collapsed", actual)
+	}
+}
+
+func TestSetAllBrowserDetailFolds_GivenHiddenRawTabOfAnotherPullRequest_WhenFolding_ThenTheOverviewStillFolds(t *testing.T) {
+	// GIVEN
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	// Both pull requests need a detail entry. The fold path reads the detail of
+	// the pull request on screen, which is the second one after the switch.
+	loader := &fakePullRequestDetailLoader{
+		details: map[string]githubcli.PullRequestDetail{
+			"acme/widgets#42": given_pullRequestDetailForChangesInlineCommentTests(),
+			"acme/widgets#43": given_pullRequestDetailForChangesInlineCommentTests(),
+		},
+		diffs: map[string]githubcli.PullRequestDiff{"acme/widgets#42": given_reviewSessionPullRequestDiff()},
+	}
+	subject := given_pullRequestCommentProgram(given_pullRequestCommentModel(), loader)
+	subject.configureGUI(gui)
+	// Open the detail pane on the Changes tab, which owns a file target.
+	then_noError(t, subject.layout(gui))
+	then_noError(t, subject.openDetail(gui, nil))
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
+	then_noError(t, subject.afterStateChange(gui))
+	then_noError(t, subject.focusDetailView(gui, nil))
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+	if len(subject.detailState.rawFileTabs.tabs) == 0 {
+		t.Fatal("expected a raw tab to open, actual none")
+	}
+	// Moving to another pull request hides the raw tab without closing it. Seed
+	// the detail cache, because the fold path reads the detail of the pull
+	// request on screen and no async load runs in this test.
+	subject.model.SetPullRequestRows(MyPullRequestsTab, given_secondPullRequestRows(t))
+	subject.model.SelectPullRequestIndex(MyPullRequestsTab, 1)
+	subject.pullRequestDetailCache["acme/widgets#43"] = pullRequestDetailResult{detail: githubcli.ToDomainPullRequestDetail(given_pullRequestDetailForChangesInlineCommentTests())}
+
+	// WHEN
+	_, ok := subject.setAllBrowserDetailFolds(newDetailDocumentWithWrap("Body 42", 40, false), true)
+
+	// THEN
+	// The hidden raw tab does not own the pane, so it must not block folding.
+	if !ok {
+		t.Fatal("expected a fold plan for the visible pull request, actual none")
+	}
+}
+
+func TestSetAllDetailFolds_GivenRawTabClosed_WhenFolding_ThenTheReviewThreadsFoldAgain(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.model.FocusDetailView()
+	subject.applyCloseRawFileTabRequested(MsgCloseRawFileTabRequested{})
+
+	// WHEN
+	_, ok := subject.setAllDetailFolds(subject.currentDetailDocument(nil), true)
+
+	// THEN
+	expected := true
+	if ok != expected {
+		t.Fatalf("expected a fold plan after the raw tab closed, actual %v", expected)
+	}
+}

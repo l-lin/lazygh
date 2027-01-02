@@ -6,6 +6,11 @@ func (program *Program) currentDetailImageSourceReadModel() detailImageSourceRea
 		return model
 	}
 
+	// Raw content has no diff-backed image sources.
+	if _, ok := program.activeRawFileTab(); ok {
+		return model
+	}
+
 	model.activeTab = program.detailState.activeTab.fixedTabOrZero()
 	model.reviewModeActive = program.reviewModeActive()
 	if model.reviewModeActive {

@@ -12,6 +12,11 @@ func (program *Program) currentDetailCursorReadModel() detailCursorReadModel {
 
 	selection := currentDetailCursorSelectionFor(program.currentDetailDocument(nil), program.detailState.viewState)
 	model := detailCursorReadModel{selection: selection}
+	// A displayed raw tab owns the selection. Description, commit, browser
+	// diff, and review diff contexts must not mix with raw rows.
+	if _, ok := program.activeRawFileTab(); ok {
+		return model
+	}
 	if summary, detail, ok := program.currentPullRequestDescriptionSummaryAndDetail(); ok {
 		model.descriptionSummary = summary
 		model.descriptionDetail = detail

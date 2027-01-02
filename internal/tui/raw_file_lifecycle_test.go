@@ -130,3 +130,148 @@ func given_browserChangesRawFileTestRow(t *testing.T, number int) PullRequestRow
 
 	return myPullRequestRow(githubcli.PullRequest{Title: "PR", Number: number, Repository: githubcli.Repository{NameWithOwner: "acme/widgets"}, URL: "https://github.com/acme/widgets/pull/" + strconv.Itoa(number)})
 }
+
+func TestApplyCloseRawFileTabRequested_GivenRawTabOfAnotherPullRequest_WhenClosing_ThenTheHiddenTabIsKept(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.navigationState.reviewSession.summary.Number = 43
+	before := len(subject.detailState.rawFileTabs.tabs)
+
+	// WHEN
+	subject.applyCloseRawFileTabRequested(MsgCloseRawFileTabRequested{})
+
+	// THEN
+	// A hidden raw tab belongs to another pull request. Closing the pane of the
+	// pull request on screen must not remove it.
+	actual := len(subject.detailState.rawFileTabs.tabs)
+	if actual != before {
+		t.Fatalf("expected %d raw tabs, actual %d", before, actual)
+	}
+}
+
+func TestApplyAdvanceDetailTab_GivenRawTabDisplayed_WhenSwitchingToChanges_ThenTheRawTabStaysOpen(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.model.FocusDetailView()
+
+	// WHEN
+	subject.applyAdvanceDetailTab(MsgAdvanceDetailTab{Delta: -1})
+
+	// THEN
+	if subject.detailState.activeTab.isRawFile() {
+		t.Fatalf("expected the Changes tab to be active, actual %v", subject.detailState.activeTab)
+	}
+	if actual := len(subject.detailState.rawFileTabs.tabs); actual != 1 {
+		t.Fatalf("expected 1 raw tab to stay open, actual %d", actual)
+	}
+}
+
+func TestApplyMoveReviewComment_GivenRawTabSwitchedToChanges_WhenMoving_ThenTheMotionWorksAgain(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.model.FocusDetailView()
+	subject.applyAdvanceDetailTab(MsgAdvanceDetailTab{Delta: -1})
+
+	// WHEN
+	commands := subject.applyMoveReviewComment(MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	// THEN
+	if len(commands) == 0 {
+		t.Fatal("expected a focus command after switching to Changes, actual none")
+	}
+	if _, ok := commands[0].(focusReviewCommentCmd); !ok {
+		t.Fatalf("expected focusReviewCommentCmd, actual %T", commands[0])
+	}
+}
+
+func TestApplyMoveReviewFile_GivenRawTabDisplayedFromDetailFocus_WhenMoving_ThenTheSelectionStaysUnchanged(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.model.FocusDetailView()
+	before := subject.navigationState.reviewSession.selectedFileTreeRow
+	activeTab := subject.detailState.activeTab
+	cursor := subject.detailState.viewState.cursor
+
+	// WHEN
+	commands := subject.applyMoveReviewFile(MsgMoveReviewFile{Delta: 1})
+
+	// THEN
+	if len(commands) != 0 {
+		t.Fatalf("expected no commands, actual %d", len(commands))
+	}
+	if actual := subject.navigationState.reviewSession.selectedFileTreeRow; actual != before {
+		t.Fatalf("expected the selection to stay at %d, actual %d", before, actual)
+	}
+	if subject.detailState.activeTab != activeTab {
+		t.Fatalf("expected the active tab to stay %v, actual %v", activeTab, subject.detailState.activeTab)
+	}
+	if subject.detailState.viewState.cursor != cursor {
+		t.Fatalf("expected the cursor to stay %v, actual %v", cursor, subject.detailState.viewState.cursor)
+	}
+}
+
+func TestApplyMoveReviewComment_GivenRawTabDisplayed_WhenMoving_ThenNoFocusCommandIsIssued(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.detailState.viewState.cursor.line = reviewThreadRenderedRow(t, subject)
+	before := subject.navigationState.reviewSession.selectedFileTreeRow
+
+	// WHEN
+	commands := subject.applyMoveReviewComment(MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	// THEN
+	if len(commands) != 0 {
+		t.Fatalf("expected no commands, actual %d", len(commands))
+	}
+	if actual := subject.navigationState.reviewSession.selectedFileTreeRow; actual != before {
+		t.Fatalf("expected the tree row to stay at %d, actual %d", before, actual)
+	}
+}
+
+func TestApplyMoveReviewComment_GivenRawTabDisplayed_WhenMovingToUnresolved_ThenNoFocusCommandIsIssued(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+
+	// WHEN
+	commands := subject.applyMoveReviewComment(MsgMoveReviewComment{
+		Direction: reviewNavigationBackward,
+		Filter:    reviewCommentNavigationFilterUnresolvedOnly,
+	})
+
+	// THEN
+	expected := 0
+	if len(commands) != expected {
+		t.Fatalf("expected %d commands, actual %d", expected, len(commands))
+	}
+}
+
+func TestDetailTabNavigationAllowed_GivenReviewDescription_WhenCheckingNavigation_ThenItIsRejected(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	// The description replaces the tab area, so the tab keys have no bar to move on.
+	subject.model.FocusUserView()
+
+	// WHEN
+	actual := subject.detailTabNavigationAllowed()
+
+	// THEN
+	expected := false
+	if actual != expected {
+		t.Fatalf("expected navigation rejected, actual %v", expected)
+	}
+}
+
+func TestActionContext_GivenRawTabOfAnotherPullRequest_WhenBuildingContext_ThenTheRawTabIsNotActive(t *testing.T) {
+	// GIVEN
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	subject.navigationState.reviewSession.summary.Number = 43
+
+	// WHEN
+	context := subject.actionContext()
+
+	// THEN
+	expected := false
+	if context.ActiveRawFileTab != expected {
+		t.Fatalf("expected the hidden raw tab to be inactive, actual %v", expected)
+	}
+}

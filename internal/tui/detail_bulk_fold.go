@@ -20,6 +20,11 @@ func (program *Program) setAllDetailFolds(detailDocument detailDocument, collaps
 	if program.model.Focus() != FocusDetailView || program.model.SearchActive() || program.model.ActionsPopupVisible() || program.modalEditorVisible() {
 		return detailViewSyncPlan{}, false
 	}
+	// A raw tab has no folds. fixedTabOrZero() would route it onto a fixed tab
+	// branch that mutates another document's sections.
+	if _, ok := program.activeRawFileTab(); ok {
+		return detailViewSyncPlan{}, false
+	}
 
 	if program.reviewModeActive() {
 		if program.reviewSessionShowsDescription() {
@@ -65,8 +70,12 @@ func (program *Program) setAllReviewInlineConversationFolds(detailDocument detai
 
 func (program *Program) setAllBrowserDetailFolds(detailDocument detailDocument, collapsed bool) (detailViewSyncPlan, bool) {
 	// Raw tabs have no overview sections to fold; fixedTabOrZero() would route
-	// them onto the Description branch.
-	if !program.shouldShowPullRequestDetailTabs() || program.detailState.activeTab.isRawFile() {
+	// them onto the Description branch. A hidden raw tab of another pull
+	// request does not own the pane, so it must not block folding here.
+	if !program.shouldShowPullRequestDetailTabs() {
+		return detailViewSyncPlan{}, false
+	}
+	if _, ok := program.activeRawFileTab(); ok {
 		return detailViewSyncPlan{}, false
 	}
 
