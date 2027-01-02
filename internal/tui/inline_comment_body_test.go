@@ -255,17 +255,3 @@ func TestRenderInlineCommentBodyForInlineComment_GivenARealWorldLongSuggestionFe
 		t.Fatalf("expected the long suggestion lines to wrap across multiple visible lines, actual %q", actualDocument.text)
 	}
 }
-
-func TestExpandTabsInsideFencedCodeBlocks_GivenTabIndentedProseAndFencedCode_WhenExpanding_ThenOnlyTheCodeTabsChange(t *testing.T) {
-	// GIVEN prose indented with tabs and a fenced code block with tabs
-	markdown := "\tprose line\n\n```go\n\tcode line\n```\n"
-
-	// WHEN expanding tabs inside fenced code blocks
-	actual := expandTabsInsideFencedCodeBlocks(markdown)
-
-	// THEN the prose tab stays and the code tab becomes four spaces
-	expected := "\tprose line\n\n```go\n    code line\n```\n"
-	if actual != expected {
-		t.Fatalf("expected %q, actual %q", expected, actual)
-	}
-}

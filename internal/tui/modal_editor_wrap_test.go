@@ -57,3 +57,23 @@ func TestModalEditor_GivenLongParagraph_WhenRendering_ThenItUsesVisibleWordWrapA
 		t.Fatalf("expected wrapped cursor 4,1 at the end of the paragraph, actual %d,%d", actualCursorX, actualCursorY)
 	}
 }
+
+func TestWrappedInputCursorPositionForText_GivenAWideEmojiCluster_WhenCursorSitsAtTheClusterEnd_ThenItUsesTheFullClusterWidth(t *testing.T) {
+	// GIVEN text with a ZWJ emoji cluster that renders as two columns
+	text := "a\U0001F469\u200D\U0001F4BB b"
+
+	// WHEN the cursor sits after the complete cluster
+	actualAtClusterEnd := wrappedInputCursorPositionForText(text, len([]rune("a\U0001F469\u200D\U0001F4BB")), 10)
+
+	// THEN the column advances by the full cluster width, not by rune count
+	expectedAtClusterEnd := wrappedInputCursorPosition{column: 3, row: 0}
+	if actualAtClusterEnd != expectedAtClusterEnd {
+		t.Fatalf("expected %+v, actual %+v", expectedAtClusterEnd, actualAtClusterEnd)
+	}
+
+	// AND a cursor inside the cluster never splits it across rows
+	actualInsideCluster := wrappedInputCursorPositionForText(text, len([]rune("a\U0001F469")), 10)
+	if actualInsideCluster.row != 0 {
+		t.Fatalf("expected the partial cluster to stay on row 0, actual %+v", actualInsideCluster)
+	}
+}

@@ -47,34 +47,19 @@ func renderInlineCommentBodyForThreadComment(comment githubdomain.PullRequestCom
 }
 
 func renderInlineCommentBodyWithSuggestionContext(markdown string, renderedHTML string, suggestionContext githubdomain.PullRequestInlineComment, renderer MarkdownRenderer, width int) string {
-	markdown = expandTabsInsideFencedCodeBlocks(markdown)
 	renderPlan := prepareInlineCommentMarkdownRenderPlan(markdown, suggestionContext)
 	renderedBody := renderPullRequestMarkdown(renderPlan.markdown, renderedHTML, renderer, width, "No comment body.")
 	return renderInlineCommentSuggestionBlocks(renderedBody, renderPlan.suggestionBlocks)
 }
 
-// expandTabsInsideFencedCodeBlocks replaces tabs with spaces inside fenced
-// code blocks only. Tabs expand to tab stops on screen but the box width math
-// counts them as one rune, so code lines with tabs overflow the box and
-// hard-wrap at the edge. Tabs outside fences stay untouched, so Markdown
-// indentation semantics do not change.
-func expandTabsInsideFencedCodeBlocks(markdown string) string {
-	if !strings.Contains(markdown, "\t") {
-		return markdown
+// expandInlineCommentTabs replaces tabs with four spaces so the comment box
+// width math, which counts one tab as one rune, cannot overflow the box.
+func expandInlineCommentTabs(lines []string) []string {
+	expanded := make([]string, 0, len(lines))
+	for _, line := range lines {
+		expanded = append(expanded, strings.ReplaceAll(line, "\t", "    "))
 	}
-	lines := strings.Split(markdown, "\n")
-	insideFence := false
-	for lineIndex, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
-			insideFence = !insideFence
-			continue
-		}
-		if insideFence {
-			lines[lineIndex] = strings.ReplaceAll(line, "\t", "    ")
-		}
-	}
-	return strings.Join(lines, "\n")
+	return expanded
 }
 
 func prepareInlineCommentMarkdownWithSuggestionContext(markdown string, suggestionContext any) string {
@@ -123,7 +108,9 @@ func prepareInlineCommentMarkdownWithSuggestionContext(markdown string, suggesti
 
 func prepareInlineCommentMarkdownRenderPlan(markdown string, suggestionContext githubdomain.PullRequestInlineComment) inlineCommentMarkdownRenderPlan {
 	normalized := strings.ReplaceAll(markdown, "\r", "")
-	if !strings.Contains(normalized, "```") || !strings.Contains(strings.ToLower(normalized), "suggestion") {
+	hasTabs := strings.Contains(normalized, "\t")
+	hasSuggestionCandidate := strings.Contains(normalized, "```") && strings.Contains(strings.ToLower(normalized), "suggestion")
+	if !hasTabs && !hasSuggestionCandidate {
 		return inlineCommentMarkdownRenderPlan{markdown: markdown}
 	}
 
@@ -132,6 +119,8 @@ func prepareInlineCommentMarkdownRenderPlan(markdown string, suggestionContext g
 	preparedLines := make([]string, 0, len(lines))
 	suggestionBlocks := make([]inlineCommentSuggestionBlock, 0)
 	// A shorter fence in a literal example must not consume the next suggestion.
+	// Only a matching delimiter of at least the opening length closes the block,
+	// so a literal ``` inside a ```` fence stays part of the code body.
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
 		if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
@@ -148,8 +137,13 @@ func prepareInlineCommentMarkdownRenderPlan(markdown string, suggestionContext g
 			}
 		}
 		if end == len(lines) {
+			// Keep the existing unclosed fence behavior: emit the tail as-is.
 			preparedLines = append(preparedLines, lines[i:]...)
 			break
+		}
+		body := lines[i+1 : end]
+		if hasTabs {
+			body = expandInlineCommentTabs(body)
 		}
 		if fence[0] == '`' && inlineCommentSuggestionFence(info) {
 			marker := inlineCommentSuggestionMarker(len(suggestionBlocks))
@@ -158,15 +152,22 @@ func prepareInlineCommentMarkdownRenderPlan(markdown string, suggestionContext g
 				marker:          marker,
 				path:            strings.TrimSpace(suggestionContext.Path),
 				originalLines:   append([]string(nil), originalLines...),
-				suggestionLines: lines[i+1 : end],
+				suggestionLines: body,
 			})
 		} else {
-			preparedLines = append(preparedLines, lines[i:end+1]...)
+			preparedLines = append(preparedLines, lines[i])
+			preparedLines = append(preparedLines, body...)
+			preparedLines = append(preparedLines, lines[end])
 		}
 		i = end
 	}
 
-	return inlineCommentMarkdownRenderPlan{markdown: strings.TrimSpace(strings.Join(preparedLines, "\n")), suggestionBlocks: suggestionBlocks}
+	joined := strings.Join(preparedLines, "\n")
+	if hasSuggestionCandidate {
+		return inlineCommentMarkdownRenderPlan{markdown: strings.TrimSpace(joined), suggestionBlocks: suggestionBlocks}
+	}
+	// Tab-only input keeps prose and fence whitespace exactly as submitted.
+	return inlineCommentMarkdownRenderPlan{markdown: joined, suggestionBlocks: suggestionBlocks}
 }
 
 func renderInlineCommentSuggestionBlocks(renderedBody string, suggestionBlocks []inlineCommentSuggestionBlock) string {

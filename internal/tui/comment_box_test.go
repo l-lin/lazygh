@@ -182,6 +182,15 @@ func TestRenderCompactCommentBoxWithMetadataForViewer_GivenThumbsUpReaction_When
 	then_commentBoxLinesShareDisplayWidth(t, actualLines)
 }
 
+func TestRenderCompactCommentBoxWithMetadataForViewer_GivenCombiningTextAtTheWrapBoundary_WhenRenderingBox_ThenEveryLineHasTheSameDisplayWidth(t *testing.T) {
+	author := &githubdomain.PullRequestCommentAuthor{Login: "reviewer"}
+	body := strings.Repeat("e\u0301 ", 30) + "fin"
+
+	actualLines := strings.Split(renderCompactCommentBoxWithMetadataForViewer(author, "2026-12-16T17:56:00Z", nil, body, 20, ""), "\n")
+
+	then_commentBoxLinesShareDisplayWidth(t, actualLines)
+}
+
 func then_commentBoxLinesShareDisplayWidth(t *testing.T, actualLines []string) {
 	t.Helper()
 
