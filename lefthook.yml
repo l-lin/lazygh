@@ -7,7 +7,7 @@ pre-commit:
       # fail on unformatted Go files instead of silently rewriting them
       glob: "*.go"
       run: |
-        unformatted=$(gofmt -l {staged_files})
+        unformatted=$(gofmt -l {staged_files}) || exit $?
         if [ -n "$unformatted" ]; then
           echo "Unformatted Go files (run: mise run format):"
           echo "$unformatted"
