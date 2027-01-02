@@ -129,3 +129,27 @@ func then_viewZeroContentIs(t *testing.T, subject *Model, expected string) {
 		t.Fatalf("expected view 0 content %q, actual %q", expected, actual)
 	}
 }
+
+func TestPanelViewContracts_GivenBrowserModeProgram_WhenPressingCtrlTOnDetail_ThenItTogglesTheSplitDiffView(t *testing.T) {
+	subject := NewProgramWithModel(given_panelViewContractBrowserModel())
+	subject.ApplyDisplayConfig(appconfig.DisplayConfig{NotificationsView: true})
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+
+	then_noError(t, subject.layout(gui))
+	then_noError(t, subject.focusDetailView(gui, nil))
+
+	if subject.detailState.diffSplitViewEnabled {
+		t.Fatal("expected the split diff view to start disabled")
+	}
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(mainPanelViewZero), gocui.KeyCtrlT)(gui, nil))
+	if actual := subject.detailState.diffSplitViewEnabled; !actual {
+		t.Fatal("expected Ctrl+T to enable the split diff view")
+	}
+
+	then_noError(t, given_handlerForBinding(t, subject.keybindingSpecs(), panelViewName(mainPanelViewZero), gocui.KeyCtrlT)(gui, nil))
+	if actual := subject.detailState.diffSplitViewEnabled; actual {
+		t.Fatal("expected Ctrl+T to disable the split diff view")
+	}
+}

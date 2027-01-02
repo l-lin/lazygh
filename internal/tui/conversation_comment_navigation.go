@@ -2,6 +2,8 @@ package tui
 
 import (
 	"strings"
+
+	githubdomain "github.com/l-lin/lazygh/internal/github"
 )
 
 // browserConversationSectionIsCommentTarget reports whether a conversation
@@ -55,7 +57,7 @@ func browserConversationCommentNavigationTarget(document browserConversationDocu
 // applyConversationCommentNavigation jumps between comment sections in the
 // Activities tab outside review mode. It returns a focus command or no commands.
 func (program *Program) applyConversationCommentNavigation(message MsgMoveReviewComment) []Cmd {
-	return program.applyDetailNavigationOutsideReview(CommentsDetailTab, func(summary any) (int, bool) {
+	return program.applyDetailNavigationOutsideReview(CommentsDetailTab, func(summary githubdomain.PullRequest) (int, bool) {
 		result, ok := program.pullRequestDetailForSummary(summary)
 		if !ok || result.err != nil {
 			return 0, false

@@ -154,3 +154,88 @@ func TestUpdate_GivenMsgMoveReviewCommentOnChangesTabWithUnresolvedFilter_WhenTh
 		t.Fatalf("expected no commands for a resolved thread, actual %d", len(actual))
 	}
 }
+
+func TestUpdate_GivenMsgMoveReviewCommentOnChangesTab_WhenMovingBackwardFromTheFirstThread_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject := given_changesNavigationProgram(t, gui, given_changesDiffWithTwoThreads())
+
+	firstThreadHeader := then_changesThreadHeaderRenderedLine(t, subject, "thread-1")
+	subject.detailState.viewState.cursor = detailPosition{line: firstThreadHeader, column: 0}
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationBackward})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands at the first thread header, actual %d", len(actual))
+	}
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentOnChangesTab_WhenTheDocumentWraps_ThenItReturnsAFocusCommandForTheNextThreadHeader(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject := given_changesNavigationProgram(t, gui, given_changesDiffWithTwoThreads())
+	subject.detailState.wrapWidth = 20
+	then_noError(t, subject.afterStateChange(gui))
+
+	firstThreadHeader := then_changesThreadHeaderRenderedLine(t, subject, "thread-1")
+	expected := then_changesThreadHeaderRenderedLine(t, subject, "thread-2")
+	subject.detailState.viewState.cursor = detailPosition{line: firstThreadHeader, column: 0}
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	if len(actual) != 1 {
+		t.Fatalf("expected one focus-review-comment command, actual %d", len(actual))
+	}
+	subject.executeCmds(gui, actual)
+	then_detailCursorIs(t, subject.detailState.viewState, detailPosition{line: expected, column: 0})
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentOutsideDetailViewFocus_WhenOutsideReviewMode_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject := given_changesNavigationProgram(t, gui, given_changesDiffWithTwoThreads())
+	subject.model.FocusPullRequestsView()
+
+	subject.detailState.viewState.cursor = detailPosition{line: 0, column: 0}
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands outside the detail view focus, actual %d", len(actual))
+	}
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentWithRawFileTabOpen_WhenOutsideReviewMode_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject := given_changesNavigationProgram(t, gui, given_changesDiffWithTwoThreads())
+
+	// The cursor sits on the widget.go header, so the raw action has a target.
+	widgetHeader := then_changesFileHeaderRenderedLine(t, subject, "widget.go")
+	subject.detailState.viewState.cursor = detailPosition{line: widgetHeader, column: 0}
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+	if _, rawActive := subject.activeRawFileTab(); !rawActive {
+		t.Fatal("expected a displayed raw file tab")
+	}
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands over a raw document, actual %d", len(actual))
+	}
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentOnCommitChangesTab_WhenOutsideReviewMode_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject := given_changesNavigationProgram(t, gui, given_changesDiffWithTwoThreads())
+	subject.detailState.activeTab = fixedDetailTab(CommitChangesDetailTab)
+
+	subject.detailState.viewState.cursor = detailPosition{line: 0, column: 0}
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands on the commit diff tab, actual %d", len(actual))
+	}
+}

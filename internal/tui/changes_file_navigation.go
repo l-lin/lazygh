@@ -1,5 +1,7 @@
 package tui
 
+import githubdomain "github.com/l-lin/lazygh/internal/github"
+
 // changesFileNavigationTarget returns the rendered row of the next
 // (reviewNavigationForward) or previous (reviewNavigationBackward) file header
 // relative to currentRenderedLine. It reports false when no such header exists.
@@ -22,7 +24,7 @@ func (model browserChangesReadModel) fileNavigationTarget(direction reviewNaviga
 // applyChangesFileNavigation jumps between changed files in the Changes tab
 // outside review mode. It returns a focus command or no commands.
 func (program *Program) applyChangesFileNavigation(message MsgMoveReviewFile) []Cmd {
-	return program.applyDetailNavigationOutsideReview(ChangesDetailTab, func(summary any) (int, bool) {
+	return program.applyDetailNavigationOutsideReview(ChangesDetailTab, func(summary githubdomain.PullRequest) (int, bool) {
 		model, ok := program.currentBrowserChangesReadModel(summary, program.currentDetailDocument(nil))
 		if !ok {
 			return 0, false

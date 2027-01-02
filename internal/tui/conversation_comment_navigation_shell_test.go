@@ -254,3 +254,38 @@ func TestUpdate_GivenMsgMoveReviewCommentWithoutComments_WhenMovingForward_ThenI
 		t.Fatalf("expected no commands when the tab has no comments, actual %d", len(actual))
 	}
 }
+
+func TestUpdate_GivenMsgMoveReviewCommentOnActivitiesTab_WhenDetailViewIsNotFocused_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject, _ := given_conversationNavigationProgram(t, gui, githubcli.PullRequestDetail{
+		Title: "First PR", Number: 42, Body: "Body", State: "OPEN",
+		Comments: []githubcli.PullRequestComment{{ID: "C1", Body: "First comment", CreatedAt: "2026-05-19T10:00:00Z"}},
+	})
+	subject.model.FocusPullRequestsView()
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands outside the detail view focus, actual %d", len(actual))
+	}
+}
+
+func TestUpdate_GivenMsgMoveReviewCommentOnActivitiesTab_WhenARawFileTabIsDisplayed_ThenItReturnsNoCommands(t *testing.T) {
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject, _ := given_conversationNavigationProgram(t, gui, githubcli.PullRequestDetail{
+		Title: "First PR", Number: 42, Body: "Body", State: "OPEN",
+		Comments: []githubcli.PullRequestComment{{ID: "C1", Body: "First comment", CreatedAt: "2026-05-19T10:00:00Z"}},
+	})
+
+	// A displayed raw tab replaces the fixed tab, so the Activities motion is
+	// a no-op and the cursor stays put.
+	subject.detailState.activeTab = rawFileDetailTab("widget.go")
+
+	actual := Update(subject, MsgMoveReviewComment{Direction: reviewNavigationForward})
+
+	if len(actual) != 0 {
+		t.Fatalf("expected no commands over a raw document, actual %d", len(actual))
+	}
+}

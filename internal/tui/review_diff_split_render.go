@@ -46,36 +46,7 @@ func buildReviewDiffSplitFileRows(file reviewDiffFile, renderer MarkdownRenderer
 }
 
 func buildPullRequestChangesSplitRows(files []reviewDiffFile, renderer MarkdownRenderer, width int, wordWrap bool, collapsedThreadIDs map[string]bool, collapsedFileIDs map[string]bool, connectedUserLogin string) []reviewDiffRenderedRow {
-	numberWidth := reviewDiffFilesLineNumberWidth(files)
-	rows := make([]reviewDiffRenderedRow, 0, len(files)*8)
-	for index, file := range files {
-		filePath := strings.TrimSpace(file.Path)
-		collapsed := filePath != "" && collapsedFileIDs != nil && collapsedFileIDs[filePath]
-		if index > 0 {
-			rows = append(rows, reviewDiffRenderedRow{Kind: reviewDiffRenderedRowKindSpacer, Text: ""})
-		}
-		owningHeaderLine := len(rows)
-		headerRows := reviewDiffRowsWithOwningHeaderLine(reviewDiffFileHeaderRows(file, renderFoldableReviewDiffFileHeader(file, collapsed)), owningHeaderLine)
-		rows = append(rows, headerRows...)
-		if collapsed {
-			continue
-		}
-		contentRows := buildReviewDiffSplitFileRowsContentWithOwnership(file, renderer, width, wordWrap, numberWidth, collapsedThreadIDs, connectedUserLogin, owningHeaderLine)
-		if len(contentRows) == 0 {
-			continue
-		}
-		if reviewDiffHeaderRowsNeedContentSpacer(headerRows) {
-			rows = append(rows, reviewDiffRenderedRow{Kind: reviewDiffRenderedRowKindSpacer, Text: "", FilePath: filePath, OwningHeaderLine: owningHeaderLine})
-		}
-		rows = append(rows, contentRows...)
-	}
-	return rows
-}
-
-func buildReviewDiffSplitFileRowsContentWithOwnership(file reviewDiffFile, renderer MarkdownRenderer, width int, wordWrap bool, numberWidth int, collapsedThreadIDs map[string]bool, connectedUserLogin string, owningHeaderLine int) []reviewDiffRenderedRow {
-	contentRows := buildReviewDiffSplitFileContentRows(file, renderer, width, wordWrap, numberWidth, collapsedThreadIDs, connectedUserLogin)
-	contentRows = reviewDiffRowsWithFilePath(contentRows, strings.TrimSpace(file.Path))
-	return reviewDiffRowsWithOwningHeaderLine(contentRows, owningHeaderLine)
+	return buildChangesRows(files, renderer, width, wordWrap, true, collapsedThreadIDs, collapsedFileIDs, connectedUserLogin)
 }
 
 func buildReviewDiffSplitFileContentRows(file reviewDiffFile, renderer MarkdownRenderer, width int, wordWrap bool, numberWidth int, collapsedThreadIDs map[string]bool, connectedUserLogin string) []reviewDiffRenderedRow {

@@ -1,5 +1,7 @@
 package tui
 
+import githubdomain "github.com/l-lin/lazygh/internal/github"
+
 // changesCommentNavigationTarget returns the rendered row of the next
 // (reviewNavigationForward) or previous (reviewNavigationBackward) comment
 // thread header relative to currentRenderedLine. It reports false when no such
@@ -25,17 +27,15 @@ func (model browserChangesReadModel) currentRenderedLine() int {
 	if len(document.rows) == 0 {
 		return 0
 	}
-	rowIndex := document.rowIndexForPosition(model.selection.state.cursor)
-	if rowIndex < 0 || rowIndex >= len(document.rows) {
-		return 0
-	}
-	return document.rows[rowIndex].line
+	// The cursor already holds the synchronized logical line; no screen-row
+	// round trip is needed.
+	return model.selection.state.cursor.line
 }
 
 // applyChangesCommentNavigation jumps between comment threads in the Changes
 // tab outside review mode. It returns a focus command or no commands.
 func (program *Program) applyChangesCommentNavigation(message MsgMoveReviewComment) []Cmd {
-	return program.applyDetailNavigationOutsideReview(ChangesDetailTab, func(summary any) (int, bool) {
+	return program.applyDetailNavigationOutsideReview(ChangesDetailTab, func(summary githubdomain.PullRequest) (int, bool) {
 		model, ok := program.currentBrowserChangesReadModel(summary, program.currentDetailDocument(nil))
 		if !ok {
 			return 0, false

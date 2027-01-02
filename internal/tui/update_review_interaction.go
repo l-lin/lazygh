@@ -1,5 +1,7 @@
 package tui
 
+import githubdomain "github.com/l-lin/lazygh/internal/github"
+
 func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) []Cmd {
 	if !program.reviewModeActive() {
 		if program.detailState.activeTab.isFixed(ChangesDetailTab) {
@@ -28,7 +30,7 @@ func (program *Program) applyMoveReviewFile(message MsgMoveReviewFile) []Cmd {
 // applyDetailNavigationOutsideReview moves the detail cursor on a tab outside
 // review mode. resolveTarget computes the target line from the selected pull
 // request summary. It returns a focus command or no commands.
-func (program *Program) applyDetailNavigationOutsideReview(tab DetailTab, resolveTarget func(summary any) (int, bool)) []Cmd {
+func (program *Program) applyDetailNavigationOutsideReview(tab DetailTab, resolveTarget func(githubdomain.PullRequest) (int, bool)) []Cmd {
 	if program.model == nil || program.model.Focus() != FocusDetailView {
 		return nil
 	}

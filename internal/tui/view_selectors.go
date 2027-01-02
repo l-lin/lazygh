@@ -44,10 +44,7 @@ func (program *Program) currentCommitDiffRenderedRows(pullRequestKey string, com
 }
 
 func (program *Program) buildChangesRowsForRenderCache(files []reviewDiffFile, width int, splitView bool, collapsedThreadIDs map[string]bool, collapsedFileIDs map[string]bool) []reviewDiffRenderedRow {
-	if splitView {
-		return buildPullRequestChangesSplitRows(files, program.markdownRenderer, width, program.detailWordWrapEnabled(), collapsedThreadIDs, collapsedFileIDs, program.currentConnectedUserLogin())
-	}
-	return buildPullRequestChangesRenderedRowsForViewerWithWordWrap(files, program.markdownRenderer, width, program.detailWordWrapEnabled(), collapsedThreadIDs, collapsedFileIDs, program.currentConnectedUserLogin())
+	return buildChangesRows(files, program.markdownRenderer, width, program.detailWordWrapEnabled(), splitView, collapsedThreadIDs, collapsedFileIDs, program.currentConnectedUserLogin())
 }
 
 func (program *Program) currentReviewDiffRenderedRows(file reviewDiffFile, width int) []reviewDiffRenderedRow {

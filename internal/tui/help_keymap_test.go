@@ -505,3 +505,45 @@ func then_helpEntryUsesKey(t *testing.T, buffer string, description string, expe
 
 	t.Fatalf("expected help entry for %q in %q", description, buffer)
 }
+
+func TestHelpPopup_GivenConfiguredTabOverrides_WhenTogglingHelp_ThenTheTabEntriesShowTheConfiguredKeys(t *testing.T) {
+	model := given_model()
+	model.FocusPullRequestsView()
+	subject := given_programWithKeymapOverrides(model, appconfig.KeymapOverrides{
+		"global": {
+			"previous_tab": {"g["},
+			"next_tab":     {"g]"},
+		},
+	})
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+
+	then_noError(t, subject.layout(gui))
+	then_noError(t, subject.toggleHelp(gui, nil))
+
+	helpView, actualErr := gui.View(viewHelpName)
+	then_noError(t, actualErr)
+	then_helpEntryUsesKey(t, helpView.Buffer(), "Previous tab", "g[")
+	then_helpEntryUsesKey(t, helpView.Buffer(), "Next tab", "g]")
+}
+
+func TestHelpPopup_GivenDetailFocusAndConfiguredSplitOverride_WhenTogglingHelp_ThenItShowsTheConfiguredSplitKeys(t *testing.T) {
+	model := given_model()
+	model.OpenDetail()
+	subject := given_programWithKeymapOverrides(model, appconfig.KeymapOverrides{
+		"cursor": {
+			"toggle_diff_split_view": {"g\\"},
+		},
+	})
+	gui := given_headlessGui(t)
+	defer gui.Close()
+	subject.configureGUI(gui)
+
+	then_noError(t, subject.layout(gui))
+	then_noError(t, subject.toggleHelp(gui, nil))
+
+	helpView, actualErr := gui.View(viewHelpName)
+	then_noError(t, actualErr)
+	then_helpEntryUsesKey(t, helpView.Buffer(), diffSplitViewHelpLabel, "g\\")
+}

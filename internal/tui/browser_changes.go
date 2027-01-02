@@ -22,6 +22,22 @@ func buildPullRequestChangesRenderedRowsForViewer(files []reviewDiffFile, render
 }
 
 func buildPullRequestChangesRenderedRowsForViewerWithWordWrap(files []reviewDiffFile, renderer MarkdownRenderer, width int, wordWrapEnabled bool, collapsedThreadIDs map[string]bool, collapsedFileIDs map[string]bool, connectedUserLogin string) []reviewDiffRenderedRow {
+	return buildChangesRows(files, renderer, width, wordWrapEnabled, false, collapsedThreadIDs, collapsedFileIDs, connectedUserLogin)
+}
+
+// buildChangesRows renders one row list for several files. Both the unified
+// and split layouts share the same file header, collapse, spacer, path, and
+// ownership rules; only the per-file content builder differs.
+func buildChangesRows(files []reviewDiffFile, renderer MarkdownRenderer, width int,
+	wordWrap, split bool, collapsedThreadIDs, collapsedFileIDs map[string]bool,
+	connectedUserLogin string) []reviewDiffRenderedRow {
+	// The split layout aligns the separator across every file, so it needs
+	// one shared number width. The unified layout measures each file alone.
+	numberWidth := 0
+	if split {
+		numberWidth = reviewDiffFilesLineNumberWidth(files)
+	}
+
 	rows := make([]reviewDiffRenderedRow, 0, len(files)*8)
 	for index, file := range files {
 		filePath := strings.TrimSpace(file.Path)
@@ -35,7 +51,8 @@ func buildPullRequestChangesRenderedRowsForViewerWithWordWrap(files []reviewDiff
 		if collapsed {
 			continue
 		}
-		contentRows := reviewDiffRowsWithOwningHeaderLine(reviewDiffRowsWithFilePath(buildReviewDiffFileContentRowsForViewerAndWordWrap(file, renderer, width, wordWrapEnabled, collapsedThreadIDs, connectedUserLogin), filePath), owningHeaderLine)
+		contentRows := buildChangesFileContentRows(file, renderer, width, wordWrap, split, numberWidth, collapsedThreadIDs, connectedUserLogin)
+		contentRows = reviewDiffRowsWithOwningHeaderLine(reviewDiffRowsWithFilePath(contentRows, filePath), owningHeaderLine)
 		if len(contentRows) == 0 {
 			continue
 		}
@@ -45,6 +62,15 @@ func buildPullRequestChangesRenderedRowsForViewerWithWordWrap(files []reviewDiff
 		rows = append(rows, contentRows...)
 	}
 	return rows
+}
+
+func buildChangesFileContentRows(file reviewDiffFile, renderer MarkdownRenderer, width int,
+	wordWrap, split bool, numberWidth int, collapsedThreadIDs map[string]bool,
+	connectedUserLogin string) []reviewDiffRenderedRow {
+	if split {
+		return buildReviewDiffSplitFileContentRows(file, renderer, width, wordWrap, numberWidth, collapsedThreadIDs, connectedUserLogin)
+	}
+	return buildReviewDiffFileContentRowsForViewerAndWordWrap(file, renderer, width, wordWrap, collapsedThreadIDs, connectedUserLogin)
 }
 
 func browserChangesFileSectionID(summary githubdomain.PullRequest, filePath string) string {

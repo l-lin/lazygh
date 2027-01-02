@@ -140,3 +140,46 @@ func TestActionsPopupState_GivenVisiblePopup_WhenClosing_ThenItClearsThePopupSta
 		t.Fatalf("expected no filtered indexes after close, actual %v", subject.ActionsPopupFilteredActionIndexes())
 	}
 }
+
+func TestActionsPopupState_GivenOneFilteredResult_WhenMovingSelection_ThenItKeepsTheOnlyResult(t *testing.T) {
+	subject := given_model()
+	subject.OpenActionsPopup(5)
+	subject.UpdateActionsPopupSearch("review", []int{2})
+
+	subject.MoveActionsPopupSelectionDown()
+	subject.MoveActionsPopupSelectionUp()
+
+	expected := 2
+	actual := subject.ActionsPopupSelectedActionIndex()
+	if actual != expected {
+		t.Fatalf("expected selected action index %d with one filtered result, actual %d", expected, actual)
+	}
+}
+
+func TestActionsPopupState_GivenFilteredResults_WhenPagingPastTheEnd_ThenItClampsToTheLastResult(t *testing.T) {
+	subject := given_model()
+	subject.OpenActionsPopup(5)
+	subject.UpdateActionsPopupSearch("review", []int{1, 2, 3})
+
+	subject.FullPageActionsPopupDown(10)
+
+	expected := 3
+	actual := subject.ActionsPopupSelectedActionIndex()
+	if actual != expected {
+		t.Fatalf("expected page down to clamp to last filtered index %d, actual %d", expected, actual)
+	}
+}
+
+func TestActionsPopupState_GivenFilteredResults_WhenPagingPastTheStart_ThenItClampsToTheFirstResult(t *testing.T) {
+	subject := given_model()
+	subject.OpenActionsPopup(5)
+	subject.UpdateActionsPopupSearch("review", []int{1, 2, 3})
+
+	subject.FullPageActionsPopupUp(10)
+
+	expected := 1
+	actual := subject.ActionsPopupSelectedActionIndex()
+	if actual != expected {
+		t.Fatalf("expected page up to clamp to first filtered index %d, actual %d", expected, actual)
+	}
+}

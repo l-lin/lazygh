@@ -98,22 +98,12 @@ func (model browserChangesReadModel) detailDocument() detailDocument {
 }
 
 func (model browserChangesReadModel) buildRenderedRows() []reviewDiffRenderedRow {
-	if model.diffSplitViewEnabled {
-		return buildPullRequestChangesSplitRows(
-			model.files,
-			model.renderer,
-			maxInt(model.selection.document.width, 1),
-			model.wordWrapEnabled,
-			model.collapsedThreadIDs,
-			model.collapsedFileIDs,
-			model.connectedUserLogin,
-		)
-	}
-	return buildPullRequestChangesRenderedRowsForViewerWithWordWrap(
+	return buildChangesRows(
 		model.files,
 		model.renderer,
 		maxInt(model.selection.document.width, 1),
 		model.wordWrapEnabled,
+		model.diffSplitViewEnabled,
 		model.collapsedThreadIDs,
 		model.collapsedFileIDs,
 		model.connectedUserLogin,
