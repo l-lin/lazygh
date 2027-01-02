@@ -95,7 +95,7 @@ Inside assemblers, unified diff and file metadata load concurrently. After publi
 
 CODEOWNERS blobs, including confirmed absence, are cached in the production detail service by repository and immutable base commit OID. Each ownership lookup probes the PR's base revision remotely, then fetches the blob at that OID only on a cache miss. Concurrent misses coalesce; failures are not cached. Completed entries are evicted when the session cache reaches 128 entries.
 
-`DetailQueries.GetPullRequestFileContent` returns the full file content at the pull-request head. The production detail service resolves `headRefName` with `gh pr view`, caches it per repository and number, then fetches the content blob and decodes it. Failures are not cached. A missing file maps to `ErrPullRequestFileNotAvailable`. Binary detection stays in the TUI: decoded content with a NUL byte renders a placeholder line.
+`DetailQueries.GetPullRequestFileContent` returns the full file content at the pull-request head. The production detail service resolves the head repository and head commit SHA through `repos/{base}/pulls/{number}`, then reads `repos/{head}/contents/{path}?ref={sha}` and decodes the base64 payload. It never falls back to the base repository or a branch name, and it does not cache the revision. A missing file or a deleted head repository maps to `ErrPullRequestFileNotAvailable`. Binary detection stays in the TUI: decoded content with a NUL byte renders a placeholder line.
 
 For the optional browser commit-diff tab, `Update` owns open, retarget, focus, and clear decisions. `commit_diff_commands.go` owns the GitHub fetch only.
 

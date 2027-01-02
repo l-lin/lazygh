@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
-	"sync"
 )
 
 // ErrPullRequestFileNotAvailable marks files the contents API cannot serve,
@@ -16,39 +14,57 @@ var ErrPullRequestFileNotAvailable = errors.New("pull request file not available
 
 var ErrInvalidPullRequestFileContentResponse = errors.New("invalid pull request file content response")
 
-// headRefNames caches head branch names per repository+number for the session.
-// Errors are not cached; only successful resolutions are stored.
-type pullRequestHeadRefCache struct {
-	mu      sync.Mutex
-	entries map[string]string
+// pullRequestFileRevision names the exact snapshot a raw file load reads:
+// the head repository and the head commit of one pull request. A branch name
+// is not a revision: a fork branch can share its name with the base branch.
+type pullRequestFileRevision struct {
+	repository string
+	oid        string
 }
 
-func (cache *pullRequestHeadRefCache) getOrResolve(key string, resolve func() (string, error)) (string, error) {
-	cache.mu.Lock()
-	if headRefName, ok := cache.entries[key]; ok {
-		cache.mu.Unlock()
-		return headRefName, nil
-	}
-	cache.mu.Unlock()
-
-	headRefName, err := resolve()
+// pullRequestFileRevision resolves the head repository and head commit OID
+// of a pull request. The result is never cached: the cached diff revision
+// can move while a tab is open, and a fork head can change branch names.
+func (client *PullRequestDetailService) pullRequestFileRevision(repository string, number int) (pullRequestFileRevision, error) {
+	result, err := client.doREST(RESTRequest{Path: fmt.Sprintf("repos/%s/pulls/%d", repository, number)})
 	if err != nil {
-		return "", err
+		if isPullRequestFileNotFound(err) {
+			return pullRequestFileRevision{}, fmt.Errorf("%w: pull request %d in %s", ErrPullRequestFileNotAvailable, number, repository)
+		}
+		return pullRequestFileRevision{}, err
 	}
 
-	cache.mu.Lock()
-	if cache.entries == nil {
-		cache.entries = make(map[string]string)
+	var response struct {
+		Head struct {
+			SHA  string `json:"sha"`
+			Repo *struct {
+				FullName string `json:"full_name"`
+			} `json:"repo"`
+		} `json:"head"`
 	}
-	cache.entries[key] = headRefName
-	cache.mu.Unlock()
-	return headRefName, nil
+	if err := decodeEndpointJSONResponse(result.Stdout, &response, ErrInvalidPullRequestFileContentResponse); err != nil {
+		return pullRequestFileRevision{}, err
+	}
+
+	sha := strings.TrimSpace(response.Head.SHA)
+	if sha == "" {
+		return pullRequestFileRevision{}, ErrInvalidPullRequestFileContentResponse
+	}
+	if response.Head.Repo == nil {
+		// A deleted head repository can never serve file content.
+		return pullRequestFileRevision{}, fmt.Errorf("%w: head repository of pull request %d in %s is deleted", ErrPullRequestFileNotAvailable, number, repository)
+	}
+	headRepository := strings.TrimSpace(response.Head.Repo.FullName)
+	if _, _, err := splitRepositoryOwnerAndName(headRepository); err != nil {
+		return pullRequestFileRevision{}, ErrInvalidPullRequestFileContentResponse
+	}
+	return pullRequestFileRevision{repository: headRepository, oid: sha}, nil
 }
 
-// GetPullRequestFileContent returns the full file content at the PR head ref.
-// It resolves headRefName via `gh pr view --json headRefName`, cached per
-// repository+number for the session, then fetches the contents API and decodes
-// the base64 payload. A 404 maps to ErrPullRequestFileNotAvailable.
+// GetPullRequestFileContent returns the full file content at the pull-request
+// head commit. It resolves the head repository and head SHA first, then reads
+// the contents API at that repository and SHA. It never falls back to the
+// base repository or a branch name. A 404 maps to ErrPullRequestFileNotAvailable.
 func (client *PullRequestDetailService) GetPullRequestFileContent(repository string, number int, filePath string) (string, error) {
 	trimmedRepository := strings.TrimSpace(repository)
 	trimmedFilePath := strings.TrimSpace(filePath)
@@ -56,40 +72,19 @@ func (client *PullRequestDetailService) GetPullRequestFileContent(repository str
 		return "", ErrMissingPullRequestIdentity
 	}
 
-	headRefName, err := client.cachedPullRequestHeadRefName(trimmedRepository, number)
+	revision, err := client.pullRequestFileRevision(trimmedRepository, number)
 	if err != nil {
 		return "", err
 	}
 
-	result, err := client.doREST(RESTRequest{Path: fmt.Sprintf("repos/%s/contents/%s?ref=%s", trimmedRepository, url.PathEscape(trimmedFilePath), url.QueryEscape(headRefName))})
+	result, err := client.doREST(RESTRequest{Path: fmt.Sprintf("repos/%s/contents/%s?ref=%s", revision.repository, url.PathEscape(trimmedFilePath), url.QueryEscape(revision.oid))})
 	if err != nil {
 		if isPullRequestFileNotFound(err) {
-			return "", fmt.Errorf("%w: %s at %s", ErrPullRequestFileNotAvailable, trimmedFilePath, headRefName)
+			return "", fmt.Errorf("%w: %s at %s", ErrPullRequestFileNotAvailable, trimmedFilePath, revision.oid)
 		}
 		return "", err
 	}
 	return parsePullRequestFileContentResponse(result.Stdout)
-}
-
-func (client *PullRequestDetailService) cachedPullRequestHeadRefName(repository string, number int) (string, error) {
-	key := repository + "#" + strconv.Itoa(number)
-	return client.headRefNames.getOrResolve(key, func() (string, error) {
-		result, err := client.execute(rawCommand("pr", "view", strconv.Itoa(number), "-R", repository, "--json", "headRefName"))
-		if err != nil {
-			return "", err
-		}
-		var response struct {
-			HeadRefName string `json:"headRefName"`
-		}
-		if err := decodeEndpointJSONResponse(result.Stdout, &response, ErrInvalidPullRequestFileContentResponse); err != nil {
-			return "", err
-		}
-		headRefName := strings.TrimSpace(response.HeadRefName)
-		if headRefName == "" {
-			return "", ErrInvalidPullRequestFileContentResponse
-		}
-		return headRefName, nil
-	})
 }
 
 func parsePullRequestFileContentResponse(stdout []byte) (string, error) {
@@ -111,11 +106,12 @@ func parsePullRequestFileContentResponse(stdout []byte) (string, error) {
 }
 
 // isPullRequestFileNotFound detects the contents-API 404 inside the wrapped
-// gh error text produced by classifyCommandError.
+// gh error text produced by classifyCommandError. Only an explicit HTTP 404
+// matches; arbitrary text that contains "not found" stays an unclassified
+// failure.
 func isPullRequestFileNotFound(err error) bool {
 	if err == nil {
 		return false
 	}
-	text := strings.ToLower(err.Error())
-	return strings.Contains(text, "not found") || strings.Contains(text, "http 404")
+	return strings.Contains(strings.ToLower(err.Error()), "http 404")
 }
