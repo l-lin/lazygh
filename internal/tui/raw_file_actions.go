@@ -155,7 +155,13 @@ func (program *Program) applyViewRawFileRequested(_ MsgViewRawFileRequested) []C
 		return nil
 	}
 
-	return []Cmd{loadRawFileCmd{PullRequestKey: pullRequestKey, Repository: repository, Number: target.summary.Number, FilePath: filePath}}
+	// The opened tab carries the load ID. The completion echoes it, so a
+	// stale request cannot settle a reopened tab.
+	tab, ok := program.rawFileTabFor(pullRequestKey, filePath)
+	if !ok || tab.loadID == 0 {
+		return nil
+	}
+	return []Cmd{loadRawFileCmd{PullRequestKey: pullRequestKey, Repository: repository, Number: target.summary.Number, FilePath: filePath, LoadID: tab.loadID}}
 }
 
 func (program *Program) applyCloseRawFileTabRequested(_ MsgCloseRawFileTabRequested) []Cmd {

@@ -154,7 +154,8 @@ func TestCurrentDetailDocument_GivenRawTabActiveDuringReview_WhenRendering_ThenI
 	subject.navigationState.reviewSession.selectedFileTreeRow = 1
 	subject.detailState.wrapWidth = 80
 	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
-	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/new name.go", Content: "raw review content"})
+	loadID := given_issuedRawFileLoadID(t, subject, "internal/tui/new name.go")
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/new name.go", LoadID: loadID, Content: "raw review content"})
 	// WHEN
 	actual := subject.currentDetailDocument(nil)
 	// THEN
@@ -170,7 +171,8 @@ func TestCurrentDetailDocument_GivenRawTabActiveInBrowser_WhenRendering_ThenItSh
 	subject := given_browserChangesProgramForRawFileTests(t, gui)
 	given_reviewModeDetailCursorOnLineContaining(t, gui, subject, "old line")
 	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
-	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", Content: "raw browser content"})
+	loadID := given_issuedRawFileLoadID(t, subject, "internal/tui/render.go")
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", LoadID: loadID, Content: "raw browser content"})
 	// WHEN
 	actual := subject.currentDetailDocument(nil)
 	// THEN
@@ -196,11 +198,13 @@ func given_reviewModeRawTabProgram(t *testing.T, mode reviewSessionMode) *Progra
 }
 
 // given_reviewThreadedRawFileDelivered loads ready raw content over the
-// threaded review of given_reviewModeRawTabProgram.
+// threaded review of given_reviewModeRawTabProgram. The completion carries
+// the load ID issued by the open request.
 func given_reviewThreadedRawFileDelivered(t *testing.T, subject *Program) *Program {
 	t.Helper()
 
-	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", Content: "raw review content\nline two\n"})
+	loadID := given_issuedRawFileLoadID(t, subject, "internal/tui/render.go")
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", LoadID: loadID, Content: "raw review content\nline two\n"})
 	return subject
 }
 
@@ -291,7 +295,13 @@ func TestCurrentDetailCursorReadModel_GivenRawTabStatus_WhenReadingModel_ThenDif
 	for _, status := range []rawFileTabStatus{rawFileTabLoading, rawFileTabReady, rawFileTabFailed} {
 		// GIVEN
 		subject := given_reviewModeRawTabProgram(t, reviewSessionModeDiff)
-		subject.detailState = subject.detailState.withRawFileTabStatus("acme/widgets#42", "internal/tui/render.go", status, "raw content", "gh: not found")
+		tabs := subject.detailState.rawFileTabs
+		tabs.tabs[0].status = status
+		tabs.tabs[0].errorMessage = "gh: not found"
+		if status == rawFileTabReady {
+			tabs.tabs[0].content = "raw content"
+		}
+		subject.detailState.rawFileTabs = tabs
 
 		// WHEN
 		model := subject.currentDetailCursorReadModel()

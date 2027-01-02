@@ -35,7 +35,8 @@ func TestRawFileCursor_GivenGutterLineAtLogicalColumnZero_WhenRendering_ThenTheV
 	defer gui.Close()
 	subject := given_browserChangesProgramForRawFileTests(t, gui)
 	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
-	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", Content: "package main\n\nfunc main() {}\n"})
+	loadID := given_issuedRawFileLoadID(t, subject, "internal/tui/render.go")
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", LoadID: loadID, Content: "package main\n\nfunc main() {}\n"})
 
 	detailView, actualErr := gui.View(viewDetailName)
 	then_noError(t, actualErr)

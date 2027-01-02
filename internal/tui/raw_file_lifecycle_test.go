@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"strconv"
 	"testing"
 
@@ -273,5 +274,124 @@ func TestActionContext_GivenRawTabOfAnotherPullRequest_WhenBuildingContext_ThenT
 	expected := false
 	if context.ActiveRawFileTab != expected {
 		t.Fatalf("expected the hidden raw tab to be inactive, actual %v", expected)
+	}
+}
+
+func TestUpdate_GivenTabClosedAndReopened_WhenCompletionsArrive_ThenTheNewRequestWins(t *testing.T) {
+	// A closed and reopened tab is a new request. A late completion of the
+	// old request must not replace the content of the new one, in both
+	// arrival orders.
+	for _, deliverOldFirst := range []bool{true, false} {
+		// GIVEN
+		subject := given_reviewModeProgramForRawFileTests(t, reviewSessionModeDiff)
+		subject.navigationState.reviewSession.selectedFileTreeRow = 1
+		subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+		oldLoadID := rawFileLoadID(1)
+		subject.detailState = subject.detailState.withRawFileTabClosed("acme/widgets#42", "internal/tui/new name.go")
+		subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+		newLoadID := given_issuedRawFileLoadID(t, subject, "internal/tui/new name.go")
+		if newLoadID == oldLoadID {
+			t.Fatalf("expected a new load ID after reopen, actual %d", newLoadID)
+		}
+		oldCompletion := MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/new name.go", LoadID: oldLoadID, Content: "old"}
+		newCompletion := MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/new name.go", LoadID: newLoadID, Content: "new"}
+
+		// WHEN
+		if deliverOldFirst {
+			Update(subject, oldCompletion)
+			Update(subject, newCompletion)
+		} else {
+			Update(subject, newCompletion)
+			Update(subject, oldCompletion)
+		}
+
+		// THEN
+		tab, ok := subject.detailState.rawFileTabs.tabFor("internal/tui/new name.go")
+		if !ok {
+			t.Fatalf("expected raw tab present, actual missing")
+		}
+		expected := "new"
+		if tab.content != expected {
+			t.Fatalf("deliverOldFirst=%v: expected content %q, actual %q", deliverOldFirst, expected, tab.content)
+		}
+	}
+}
+
+func TestUpdate_GivenTabReopened_WhenTheOldRequestFailsLate_ThenTheNewTabStaysLoading(t *testing.T) {
+	// GIVEN
+	subject := given_reviewModeProgramForRawFileTests(t, reviewSessionModeDiff)
+	subject.navigationState.reviewSession.selectedFileTreeRow = 1
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+	oldLoadID := rawFileLoadID(1)
+	subject.detailState = subject.detailState.withRawFileTabClosed("acme/widgets#42", "internal/tui/new name.go")
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+
+	// WHEN the old request reports a late failure
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/new name.go", LoadID: oldLoadID, Err: errors.New("boom")})
+
+	// THEN
+	tab, _ := subject.detailState.rawFileTabs.tabFor("internal/tui/new name.go")
+	if tab.status != rawFileTabLoading {
+		t.Fatalf("expected the reopened tab to stay loading, actual %+v", tab)
+	}
+	if tab.errorMessage != "" {
+		t.Fatalf("expected no stale error, actual %q", tab.errorMessage)
+	}
+}
+
+func TestUpdate_GivenDuplicateCompletion_WhenAppliedAgain_ThenTheCacheStaysIntact(t *testing.T) {
+	// GIVEN a delivered tab and a cached document for its pull request
+	subject := given_reviewThreadedRawFileDelivered(t, given_reviewModeRawTabProgram(t, reviewSessionModeDiff))
+	cacheKey := pullRequestDetailDocumentCacheKey{pullRequestKey: "acme/widgets#42", tab: DescriptionDetailTab, variant: "sentinel", width: 80}
+	subject.cachePullRequestDetailDocument(cacheKey, detailDocument{text: []rune("sentinel")})
+
+	// WHEN the same completion arrives a second time
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/render.go", LoadID: 1, Content: "duplicate"})
+
+	// THEN the stale result is rejected and the cache is not invalidated
+	if _, ok := subject.pullRequestDetailDocumentForKey(cacheKey); !ok {
+		t.Fatalf("expected the cached document to survive, actual dropped")
+	}
+	tab, _ := subject.detailState.rawFileTabs.tabFor("internal/tui/render.go")
+	if tab.content != "raw review content\nline two\n" {
+		t.Fatalf("expected the first content kept, actual %q", tab.content)
+	}
+}
+
+func TestApplyExitReviewMode_GivenRawTabsUsed_WhenReviewReentered_ThenLoadIDsKeepIncreasing(t *testing.T) {
+	// GIVEN
+	subject := given_reviewModeProgramForRawFileTests(t, reviewSessionModeDiff)
+	subject.navigationState.reviewSession.selectedFileTreeRow = 1
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+	subject.applyExitReviewMode()
+
+	// WHEN a new review session opens the same path
+	second := given_reviewModeProgramForRawFileTests(t, reviewSessionModeDiff)
+	second.navigationState.reviewSession.selectedFileTreeRow = 1
+	second.detailState = subject.detailState.withRawFileTabsCleared()
+	second.applyViewRawFileRequested(MsgViewRawFileRequested{})
+
+	// THEN the counter never resets, so old completions stay stale
+	tab, _ := second.detailState.rawFileTabs.tabFor("internal/tui/new name.go")
+	if tab.loadID != 2 {
+		t.Fatalf("expected load ID 2 after review exit, actual %d", tab.loadID)
+	}
+}
+
+func TestUpdate_GivenHiddenRawTab_WhenItsCompletionArrives_ThenItSettles(t *testing.T) {
+	// GIVEN a raw tab that is open but not the active tab
+	subject := given_reviewModeProgramForRawFileTests(t, reviewSessionModeDiff)
+	subject.navigationState.reviewSession.selectedFileTreeRow = 1
+	subject.applyViewRawFileRequested(MsgViewRawFileRequested{})
+	loadID := given_issuedRawFileLoadID(t, subject, "internal/tui/new name.go")
+	subject.detailState.activeTab = fixedDetailTab(ChangesDetailTab)
+
+	// WHEN the completion arrives while the tab is hidden behind Changes
+	Update(subject, MsgRawFileLoaded{PullRequestKey: "acme/widgets#42", FilePath: "internal/tui/new name.go", LoadID: loadID, Content: "hidden content"})
+
+	// THEN
+	tab, _ := subject.detailState.rawFileTabs.tabFor("internal/tui/new name.go")
+	if tab.status != rawFileTabReady || tab.content != "hidden content" {
+		t.Fatalf("expected a ready hidden tab, actual %+v", tab)
 	}
 }

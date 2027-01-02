@@ -20,8 +20,11 @@ type detailStateModel struct {
 	activeTab            detailTabID
 	commitDiffTab        commitDiffTabState
 	rawFileTabs          rawFileTabsState
-	lastIdentity         string
-	viewState            detailViewState
+	// lastRawFileLoadID numbers raw file loads. It starts at 1 after the
+	// first increment and never resets, so stale completions stay stale.
+	lastRawFileLoadID rawFileLoadID
+	lastIdentity      string
+	viewState         detailViewState
 }
 
 type overlayStateModel struct {

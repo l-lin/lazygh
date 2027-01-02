@@ -99,7 +99,7 @@ CODEOWNERS blobs, including confirmed absence, are cached in the production deta
 
 For the optional browser commit-diff tab, `Update` owns open, retarget, focus, and clear decisions. `commit_diff_commands.go` owns the GitHub fetch only.
 
-Raw file tabs follow the same split. `Update` owns target resolution, open, dedupe, focus, and clear decisions in `raw_file_actions.go`; `raw_file_commands.go` owns the `gh api` content fetch only. A raw tab belongs to one pull-request key, so another pull request hides it without deleting it. Review exit and detail close clear the whole list.
+Raw file tabs follow the same split. `Update` owns target resolution, open, dedupe, focus, and clear decisions in `raw_file_actions.go`; `raw_file_commands.go` owns the `gh api` content fetch only. A raw tab belongs to one pull-request key, so another pull request hides it without deleting it, and opening a file for another pull request replaces that list. Detail close retains the tabs; review exit clears them.
 
 Detail-pane tab identity is the `detailTabID` union: a fixed `DetailTab` value, or a raw tab identified by file path. Fixed tabs keep the historic enum values. `view.TabIndex` is the index of the active tab in the visible tab list, not the enum value.
 

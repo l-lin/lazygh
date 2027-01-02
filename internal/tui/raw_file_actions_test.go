@@ -129,7 +129,7 @@ func TestApplyViewRawFileRequested_GivenReviewFileRowSelected_WhenRequested_Then
 	if !ok {
 		t.Fatalf("expected loadRawFileCmd, actual %T", actual[0])
 	}
-	expected := loadRawFileCmd{PullRequestKey: "acme/widgets#42", Repository: "acme/widgets", Number: 42, FilePath: "internal/tui/new name.go"}
+	expected := loadRawFileCmd{PullRequestKey: "acme/widgets#42", Repository: "acme/widgets", Number: 42, FilePath: "internal/tui/new name.go", LoadID: 1}
 	if command != expected {
 		t.Fatalf("expected command %+v, actual %+v", expected, command)
 	}
@@ -157,6 +157,14 @@ func TestApplyViewRawFileRequested_GivenTabAlreadyOpen_WhenRequestedAgain_ThenIt
 	}
 	if !subject.detailState.activeTab.isRawFile() {
 		t.Fatalf("expected the raw tab active, actual %+v", subject.detailState.activeTab)
+	}
+	// A refocus keeps the issued load ID, so the running load still settles.
+	tab, _ := subject.detailState.rawFileTabs.tabFor("internal/tui/new name.go")
+	if tab.loadID != 1 {
+		t.Fatalf("expected the tab to keep load ID 1, actual %d", tab.loadID)
+	}
+	if subject.detailState.lastRawFileLoadID != 1 {
+		t.Fatalf("expected the counter to stay at 1, actual %d", subject.detailState.lastRawFileLoadID)
 	}
 }
 

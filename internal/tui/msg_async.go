@@ -66,6 +66,7 @@ type MsgCommitDiffLoaded struct {
 type MsgRawFileLoaded struct {
 	PullRequestKey string
 	FilePath       string
+	LoadID         rawFileLoadID
 	Content        string
 	Err            error
 }

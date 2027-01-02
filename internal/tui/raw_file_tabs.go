@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -13,9 +14,17 @@ const (
 	rawFileTabFailed
 )
 
+// rawFileLoadID identifies one raw file load request. A tab takes the next
+// ID when it is created, and a completion carries the ID of the request that
+// produced it. A PR key and a path identify a tab, not a request: after a
+// close and reopen, a late completion of the old request must not replace
+// the content of the new one.
+type rawFileLoadID uint64
+
 type rawFileTab struct {
 	pullRequestKey string
 	filePath       string
+	loadID         rawFileLoadID
 	status         rawFileTabStatus
 	content        string // valid when status == rawFileTabReady
 	errorMessage   string // valid when status == rawFileTabFailed
@@ -33,40 +42,54 @@ func (state rawFileTabsState) visibleForPullRequestKey(key string) bool {
 }
 
 // withOpened adds a loading tab, or keeps the existing tab when the file is
-// already open. It is a no-op for other pull request keys.
-func (state rawFileTabsState) withOpened(key, filePath string) rawFileTabsState {
+// already open. The caller allocates the load ID, so a refocus never consumes
+// one. Opening a file for another key replaces the whole list. A value copy
+// shares the backing array, so a same-key append clones first.
+func (state rawFileTabsState) withOpened(key, filePath string, id rawFileLoadID) rawFileTabsState {
 	trimmedPath := strings.TrimSpace(filePath)
 	if trimmedPath == "" {
 		return state
 	}
 	if state.pullRequestKey != key {
-		return rawFileTabsState{pullRequestKey: key, tabs: []rawFileTab{{pullRequestKey: key, filePath: trimmedPath, status: rawFileTabLoading}}}
+		return rawFileTabsState{pullRequestKey: key, tabs: []rawFileTab{{pullRequestKey: key, filePath: trimmedPath, loadID: id, status: rawFileTabLoading}}}
 	}
 	for _, tab := range state.tabs {
 		if tab.filePath == trimmedPath {
 			return state
 		}
 	}
-	state.tabs = append(state.tabs, rawFileTab{pullRequestKey: key, filePath: trimmedPath, status: rawFileTabLoading})
+	state.tabs = append(slices.Clone(state.tabs), rawFileTab{pullRequestKey: key, filePath: trimmedPath, loadID: id, status: rawFileTabLoading})
 	return state
 }
 
-func (state rawFileTabsState) withStatus(key, filePath string, status rawFileTabStatus, content, errorMessage string) rawFileTabsState {
+// withLoaded settles the loading tab that carries the message load ID. It
+// returns false for a stale completion: another key, a zero ID, a different
+// file, a different request, or a tab that already left the loading state.
+func (state rawFileTabsState) withLoaded(message MsgRawFileLoaded) (rawFileTabsState, bool) {
+	if message.PullRequestKey != state.pullRequestKey || message.LoadID == 0 {
+		return state, false
+	}
+	for index, tab := range state.tabs {
+		if tab.filePath != message.FilePath || tab.loadID != message.LoadID || tab.status != rawFileTabLoading {
+			continue
+		}
+		tab.status, tab.content, tab.errorMessage = rawFileTabReady, message.Content, ""
+		if message.Err != nil {
+			tab.status, tab.content, tab.errorMessage = rawFileTabFailed, "", message.Err.Error()
+		} else if strings.ContainsRune(tab.content, 0) {
+			tab.content = rawFileBinaryPlaceholderMessage
+		}
+		state.tabs = slices.Clone(state.tabs)
+		state.tabs[index] = tab
+		return state, true
+	}
+	return state, false
+}
+
+func (state rawFileTabsState) closed(key, filePath string) rawFileTabsState {
 	if state.pullRequestKey != key {
 		return state
 	}
-	for index := range state.tabs {
-		if state.tabs[index].filePath == filePath {
-			state.tabs[index].status = status
-			state.tabs[index].content = content
-			state.tabs[index].errorMessage = errorMessage
-			break
-		}
-	}
-	return state
-}
-
-func (state rawFileTabsState) closed(filePath string) rawFileTabsState {
 	kept := make([]rawFileTab, 0, len(state.tabs))
 	for _, tab := range state.tabs {
 		if tab.filePath != filePath {
@@ -91,7 +114,7 @@ func (state rawFileTabsState) tabFor(filePath string) (rawFileTab, bool) {
 }
 
 func rawFileTabLabel(filePath string) string {
-	// TrimSpace keeps the label a plain basename while iconRawFileTab is empty.
+	// TrimSpace drops the padding left when the icon prefix is empty.
 	return strings.TrimSpace(iconRawFileTab + " " + path.Base(filePath))
 }
 
@@ -99,21 +122,29 @@ func rawFileTabLabel(filePath string) string {
 // NUL byte, so binary payloads never reach the document renderer.
 const rawFileBinaryPlaceholderMessage = "Binary file content is not displayed."
 
-func (state detailStateModel) withRawFileTabStatus(key, filePath string, status rawFileTabStatus, content, errorMessage string) detailStateModel {
-	state.rawFileTabs = state.rawFileTabs.withStatus(key, filePath, status, content, errorMessage)
-	return state
-}
-
+// withRawFileTabOpened opens or refocuses a raw file tab. A new tab consumes
+// the next load ID. Refocusing keeps the ID of the running or settled load.
+// The counter never resets: close, PR replacement, and review exit keep it.
 func (state detailStateModel) withRawFileTabOpened(key, filePath string) detailStateModel {
-	state.rawFileTabs = state.rawFileTabs.withOpened(key, filePath)
-	state.activeTab = rawFileDetailTab(strings.TrimSpace(filePath))
+	trimmedPath := strings.TrimSpace(filePath)
+	if trimmedPath == "" {
+		return state
+	}
+	_, alreadyOpen := state.rawFileTabs.tabFor(trimmedPath)
+	if state.rawFileTabs.pullRequestKey == key && alreadyOpen {
+		state.activeTab = rawFileDetailTab(trimmedPath)
+		return state
+	}
+	state.lastRawFileLoadID++
+	state.rawFileTabs = state.rawFileTabs.withOpened(key, trimmedPath, state.lastRawFileLoadID)
+	state.activeTab = rawFileDetailTab(trimmedPath)
 	return state
 }
 
 // withRawFileTabClosed removes the tab. When the closed tab was active,
 // focus falls back to the first fixed tab.
 func (state detailStateModel) withRawFileTabClosed(key, filePath string) detailStateModel {
-	state.rawFileTabs = state.rawFileTabs.closed(filePath)
+	state.rawFileTabs = state.rawFileTabs.closed(key, filePath)
 	if state.activeTab.isRawFile() && state.activeTab.rawFilePath == filePath {
 		state.activeTab = fixedDetailTab(DescriptionDetailTab)
 	}

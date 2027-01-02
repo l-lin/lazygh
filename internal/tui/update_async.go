@@ -332,23 +332,20 @@ func (program *Program) applyCommitDiffLoaded(message MsgCommitDiffLoaded) {
 }
 
 func (program *Program) applyRawFileLoaded(message MsgRawFileLoaded) {
-	pullRequestKey := strings.TrimSpace(message.PullRequestKey)
-	filePath := strings.TrimSpace(message.FilePath)
-	if pullRequestKey == "" || filePath == "" {
-		return
-	}
-
+	accepted := false
 	program.updateDetailState(func(state detailStateModel) detailStateModel {
-		if message.Err != nil {
-			return state.withRawFileTabStatus(pullRequestKey, filePath, rawFileTabFailed, "", message.Err.Error())
+		tabs, ok := state.rawFileTabs.withLoaded(message)
+		if !ok {
+			return state
 		}
-		content := message.Content
-		if strings.ContainsRune(content, 0) {
-			content = rawFileBinaryPlaceholderMessage
-		}
-		return state.withRawFileTabStatus(pullRequestKey, filePath, rawFileTabReady, content, "")
+		accepted = true
+		state.rawFileTabs = tabs
+		return state
 	})
-	program.invalidatePullRequestDetailDocumentCache()
+	// A stale completion changes no tab, so the document cache stays valid.
+	if accepted {
+		program.invalidatePullRequestDetailDocumentCache()
+	}
 }
 
 func (program *Program) applyIssueDetailLoaded(message MsgIssueDetailLoaded) {

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/jesseduffield/gocui"
@@ -16,7 +17,12 @@ type loadRawFileCmd struct {
 	Repository     string
 	Number         int
 	FilePath       string
+	LoadID         rawFileLoadID
 }
+
+// errRawFileContentQueryUnavailable settles a load when the query port is
+// missing. Without a completion the tab would stay in the loading state.
+var errRawFileContentQueryUnavailable = errors.New("raw file content query is unavailable")
 
 func newRawFileWorkflowRuntime(program *Program, gui *gocui.Gui) rawFileWorkflowRuntime {
 	runtime := rawFileWorkflowRuntime{workflowShellRuntime: newWorkflowShellRuntime(program, gui)}
@@ -30,7 +36,7 @@ func newRawFileWorkflowRuntime(program *Program, gui *gocui.Gui) rawFileWorkflow
 
 func (command loadRawFileCmd) execute(program *Program, gui *gocui.Gui) {
 	runtime := newRawFileWorkflowRuntime(program, gui)
-	if runtime.getPullRequestFileContent == nil || runtime.dispatchAsyncMessage == nil {
+	if runtime.dispatchAsyncMessage == nil {
 		return
 	}
 
@@ -41,8 +47,13 @@ func (command loadRawFileCmd) execute(program *Program, gui *gocui.Gui) {
 		return
 	}
 
+	if runtime.getPullRequestFileContent == nil {
+		runtime.dispatchAsyncMessage(MsgRawFileLoaded{PullRequestKey: pullRequestKey, FilePath: filePath, LoadID: command.LoadID, Err: errRawFileContentQueryUnavailable})
+		return
+	}
+
 	runWorkflowCommandAsync(runtime.runAsync, func() {
 		content, err := runtime.getPullRequestFileContent(repository, command.Number, filePath)
-		runtime.dispatchAsyncMessage(MsgRawFileLoaded{PullRequestKey: pullRequestKey, FilePath: filePath, Content: content, Err: err})
+		runtime.dispatchAsyncMessage(MsgRawFileLoaded{PullRequestKey: pullRequestKey, FilePath: filePath, LoadID: command.LoadID, Content: content, Err: err})
 	})
 }
