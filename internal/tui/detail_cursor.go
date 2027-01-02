@@ -43,13 +43,17 @@ type detailDocument struct {
 	lines                [][]rune
 	lineStylePrefixes    [][]string
 	lineHyperlinkTargets [][]string
-	images               []detailImagePlacement
-	width                int
-	wrap                 bool
-	lineWrapWidths       []int
-	lineStartOffsets     []int
-	lineStartRows        []int
-	rows                 []detailWrappedRow
+	// commentDecorations records one flag per logical line. Only lines that
+	// render a comment box decoration opt in, so raw text and source code
+	// keep the same glyphs selectable.
+	commentDecorations []bool
+	images             []detailImagePlacement
+	width              int
+	wrap               bool
+	lineWrapWidths     []int
+	lineStartOffsets   []int
+	lineStartRows      []int
+	rows               []detailWrappedRow
 }
 
 type detailViewState struct {

@@ -8,13 +8,25 @@ import (
 )
 
 func given_detailBorderDocument() detailDocument {
-	return newDetailDocument(strings.Join([]string{
+	return given_commentDecorationDocument(
 		"header",
 		"╭─────────╮",
 		"│ hello │",
 		"╰──────────╯",
 		"footer",
-	}, "\n"), 80)
+	)
+}
+
+// given_commentDecorationDocument builds a document whose every line opts in
+// to comment box decoration handling, the way the conversation document
+// builder opts in conversation box rows. Plain documents keep the default
+// false flag, so box glyphs in raw text stay selectable.
+func given_commentDecorationDocument(lines ...string) detailDocument {
+	documentLines := make([]detailDocumentLine, 0, len(lines))
+	for _, line := range lines {
+		documentLines = append(documentLines, detailDocumentLine{body: firstStyledTextLineFromText(line), commentDecorations: true})
+	}
+	return newDetailDocumentFromLines(documentLines, 80, true)
 }
 
 func TestIsCommentBorderRow_GivenBorderAndContentLines_WhenClassifying_ThenOnlyBorderRowsMatch(t *testing.T) {
@@ -103,7 +115,7 @@ func TestDetailDocument_GivenCommentBoxBorders_WhenMovingVertically_ThenItSkipsB
 }
 
 func TestDetailDocument_GivenABlankContentRow_WhenMovingDown_ThenItStopsOnTheBlankRow(t *testing.T) {
-	document := newDetailDocument("header\n│    │\nfooter", 80)
+	document := given_commentDecorationDocument("header", "│    │", "footer")
 
 	actual := document.moveVertical(detailPosition{line: 0, column: 0}, 1, 0)
 	if actual.line != 1 {
@@ -112,7 +124,7 @@ func TestDetailDocument_GivenABlankContentRow_WhenMovingDown_ThenItStopsOnTheBla
 }
 
 func TestDetailDocument_GivenABorderStripAtTheEdge_WhenMovingVertically_ThenItScansBackToContent(t *testing.T) {
-	document := newDetailDocument("footer\n╭────╮\n╰────╯", 80)
+	document := given_commentDecorationDocument("footer", "╭────╮", "╰────╯")
 
 	// Moving down from footer lands on a border strip that reaches the edge.
 	// The scan must reverse and land back on the footer row.
@@ -123,7 +135,7 @@ func TestDetailDocument_GivenABorderStripAtTheEdge_WhenMovingVertically_ThenItSc
 }
 
 func TestDetailDocument_GivenAnAllBorderRegion_WhenMovingVertically_ThenItLandsOnABorderRow(t *testing.T) {
-	document := newDetailDocument("╭──────╮\n╰──────╯", 80)
+	document := given_commentDecorationDocument("╭──────╮", "╰──────╯")
 
 	actual := document.moveVertical(detailPosition{line: 0, column: 0}, 1, 0)
 	if actual.line != 1 {
@@ -169,7 +181,7 @@ func TestDetailDocument_GivenACursorOnABorderRow_WhenClampingToNonBorderRow_Then
 		t.Fatalf("expected the nudge to prefer the downward content row 2, actual line %d", actualDown.line)
 	}
 
-	documentWithTopBorderOnly := newDetailDocument("╭──────╮\nfooter", 80)
+	documentWithTopBorderOnly := given_commentDecorationDocument("╭──────╮", "footer")
 	actualUp := documentWithTopBorderOnly.clampToNonBorderRow(detailPosition{line: 0, column: 0})
 	if actualUp.line != 1 {
 		t.Fatalf("expected the nudge to land on the downward footer row 1, actual line %d", actualUp.line)
@@ -180,7 +192,7 @@ func TestDetailDocument_GivenACursorOnABorderRow_WhenClampingToNonBorderRow_Then
 		t.Fatalf("expected a content row position to stay unchanged, actual %v", actualKept)
 	}
 
-	allBorderDocument := newDetailDocument("╭──────╮\n╰──────╯", 80)
+	allBorderDocument := given_commentDecorationDocument("╭──────╮", "╰──────╯")
 	actualDegenerate := allBorderDocument.clampToNonBorderRow(detailPosition{line: 0, column: 0})
 	if actualDegenerate != (detailPosition{line: 0, column: 0}) {
 		t.Fatalf("expected an all-border document to keep the position, actual %v", actualDegenerate)
@@ -215,7 +227,7 @@ func TestDetailViewState_GivenACursorOnABorderRow_WhenSyncing_ThenItNudgesTheCur
 }
 
 func TestDetailViewState_GivenAReplyCommentBox_WhenMovingVertically_ThenTheCursorSkipsTheReplyBorders(t *testing.T) {
-	document := newDetailDocument("header\n├─╭─────╮\n│ │ hi  │\n│ ╰─────╯\nfooter", 80)
+	document := given_commentDecorationDocument("header", "├─╭─────╮", "│ │ hi  │", "│ ╰─────╯", "footer")
 	state := newDetailViewState()
 	state.cursor = detailPosition{line: 0, column: 0}
 
@@ -231,7 +243,7 @@ func TestDetailViewState_GivenAReplyCommentBox_WhenMovingVertically_ThenTheCurso
 }
 
 func TestDetailViewState_GivenACursorAtTheTopBorder_WhenMovingDownOntoAContentRow_ThenTheCursorSkipsTheVerticalBorder(t *testing.T) {
-	document := newDetailDocument("╭─────╮\n│ hi  │\n╰─────╯", 80)
+	document := given_commentDecorationDocument("╭─────╮", "│ hi  │", "╰─────╯")
 	state := newDetailViewState()
 	state.cursor = detailPosition{line: 0, column: 0}
 
@@ -244,7 +256,7 @@ func TestDetailViewState_GivenACursorAtTheTopBorder_WhenMovingDownOntoAContentRo
 }
 
 func TestDetailViewState_GivenAPlainTextLine_WhenMovingRightOntoAContentRow_ThenTheCursorSkipsTheVerticalBorder(t *testing.T) {
-	document := newDetailDocument("header\n│ hello │", 80)
+	document := given_commentDecorationDocument("header", "│ hello │")
 	state := newDetailViewState()
 	state.cursor = detailPosition{line: 0, column: 5}
 
@@ -319,5 +331,119 @@ func TestReplyNavigation_GivenAReplyThread_WhenMovingDownOntoAReplyRow_ThenTheCu
 	}
 	if state.cursor.column < 4 {
 		t.Fatalf("expected the cursor past the reply indent and border, actual %v", state.cursor)
+	}
+}
+
+func TestDetailDocument_GivenRawBoxGlyphsWithoutCommentDecorations_WhenMoving_ThenEveryRowStaysReachable(t *testing.T) {
+	// GIVEN a plain document whose source text contains box glyphs. Plain
+	// documents, raw files, and diff rows do not opt in to box handling.
+	document := newDetailDocument("A\n───\nB\n│\n│ text │", 80)
+
+	// WHEN moving down past the rule row
+	actualDown := document.moveVertical(detailPosition{line: 0, column: 0}, 1, 0)
+	// THEN the motion stops on the next row instead of skipping a border.
+	if actualDown.line != 1 {
+		t.Fatalf("expected move down to land on the rule row 1, actual %v", actualDown)
+	}
+
+	// WHEN moving right across the rail-only row
+	actualRight := document.moveRight(detailPosition{line: 2, column: 0})
+	// THEN the rail row stays reachable.
+	if actualRight.line != 3 || actualRight.column != 0 {
+		t.Fatalf("expected move right to land on the rail row, actual %v", actualRight)
+	}
+
+	// AND the box content clamp never fires on a plain row.
+	actualClamped := document.clampColumnToBoxContent(detailPosition{line: 4, column: 0})
+	if actualClamped != (detailPosition{line: 4, column: 0}) {
+		t.Fatalf("expected the box content clamp to leave the plain row, actual %v", actualClamped)
+	}
+
+	// AND sync keeps the cursor on the rule row instead of nudging it away.
+	state := newDetailViewState()
+	state.cursor = detailPosition{line: 1, column: 0}
+	state.sync(document, 20)
+	if state.cursor.line != 1 {
+		t.Fatalf("expected sync to keep the cursor on the rule row 1, actual %v", state.cursor)
+	}
+}
+
+func TestRawFileDetailDocument_GivenBoxGlyphsInSource_WhenMoving_ThenTheRowsStaySelectable(t *testing.T) {
+	// GIVEN a raw file whose source text contains box glyphs. The raw file
+	// document does not opt in to comment box handling.
+	document := newRawFileDetailDocument(rawFileTab{filePath: "demo.txt", content: "A\n───\nB"}, 80, false)
+
+	// WHEN clamping a cursor on the rule row
+	actual := document.clampToNonBorderRow(detailPosition{line: 1, column: 0})
+	// THEN the cursor stays on the rule row.
+	if actual.line != 1 {
+		t.Fatalf("expected the cursor to stay on the rule row 1, actual %v", actual)
+	}
+}
+
+func TestReviewDiffDetailDocument_GivenDiffLinesWithBoxGlyphs_WhenMoving_ThenOnlyDecorationRowsSkipBorders(t *testing.T) {
+	// GIVEN a diff whose source text contains a rule row and a box-like row.
+	file := reviewDiffFile{
+		Path: "main.go",
+		Hunks: []reviewDiffHunk{{
+			Header: "@@ -1,4 +1,4 @@\n",
+			Lines: []reviewDiffLine{
+				{Kind: reviewDiffContextLine, Text: " context", LeftLine: 1, RightLine: 1, Side: reviewDiffLineSideBoth},
+				{Kind: reviewDiffContextLine, Text: "───", LeftLine: 2, RightLine: 2, Side: reviewDiffLineSideBoth},
+				{Kind: reviewDiffContextLine, Text: "│ note │", LeftLine: 3, RightLine: 3, Side: reviewDiffLineSideBoth},
+				{Kind: reviewDiffContextLine, Text: " footer", LeftLine: 4, RightLine: 4, Side: reviewDiffLineSideBoth},
+			},
+		}},
+	}
+	document := newReviewDiffDetailDocument(buildReviewDiffRenderedRows(file, nil, 60), 60)
+
+	// Locate the last diff row (the footer) by its body text.
+	footerLine := -1
+	for lineIndex, line := range document.lines {
+		if strings.Contains(string(line), "footer") {
+			footerLine = lineIndex
+			break
+		}
+	}
+	if footerLine < 0 {
+		t.Fatal("expected a footer diff row in the document")
+	}
+
+	// WHEN moving up two rows from the footer onto the box-like row, then
+	// onto the rule row
+	actualBoxLike := document.moveVertical(detailPosition{line: footerLine, column: 0}, -1, 0)
+	actualRule := document.moveVertical(actualBoxLike, -1, 0)
+	// THEN both diff rows stay reachable: only inline comment decoration
+	// rows opt in to border skipping.
+	if actualBoxLike.line != footerLine-1 {
+		t.Fatalf("expected move up to land on the box-like row %d, actual %v", footerLine-1, actualBoxLike)
+	}
+	if actualRule.line != footerLine-2 {
+		t.Fatalf("expected move up to land on the rule row %d, actual %v", footerLine-2, actualRule)
+	}
+}
+
+func TestDetailDocument_GivenAConversationBox_WhenMovingVertically_ThenTheCursorSkipsTheBoxBorders(t *testing.T) {
+	// GIVEN a conversation document built by the production builder. Body
+	// lines carry the timeline rail and opt in to comment box handling.
+	document := newBrowserConversationDetailDocument("│ ╭─────╮\n│ │ hi  │\n│ ╰─────╯", 80, false)
+
+	state := newDetailViewState()
+	state.cursor = detailPosition{line: 0, column: 0}
+
+	// WHEN moving down from the top border
+	state.moveDown(document, 20)
+	// THEN the cursor skips the border and rests on the first content
+	// character of the box content row.
+	if state.cursor.line != 1 || state.cursor.column != 2 {
+		t.Fatalf("expected the cursor on the content column 2 of line 1, actual %v", state.cursor)
+	}
+
+	// AND a visual selection never starts on a border row.
+	state.enterVisualMode()
+	state.visualAnchor = detailPosition{line: 2, column: 0}
+	state.sync(document, 20)
+	if state.visualAnchor.line != 1 {
+		t.Fatalf("expected the visual anchor to nudge off the bottom border, actual %v", state.visualAnchor)
 	}
 }

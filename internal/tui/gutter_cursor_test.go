@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -132,6 +133,59 @@ func TestReviewDiffCursor_GivenDiffLineAtLogicalColumnZero_WhenRendering_ThenThe
 	}
 	if subject.detailState.viewState.cursor.column != 0 {
 		t.Fatalf("expected logical diff cursor column %d after moving to row start, actual %d", 0, subject.detailState.viewState.cursor.column)
+	}
+}
+
+func TestBrowserConversationDetailDocument_GivenRenderedDiffPreviewLines_WhenSplitting_ThenTheFullBodyStaysSelectable(t *testing.T) {
+	tests := []struct {
+		name         string
+		previewLine  diffPreviewLine
+		expectedBody string
+	}{
+		{name: "addition", previewLine: diffPreviewLine{kind: diffPreviewAdditionLine, text: "abc", rightLine: 1}, expectedBody: "abc"},
+		{name: "deletion", previewLine: diffPreviewLine{kind: diffPreviewDeletionLine, text: "xyz", leftLine: 1}, expectedBody: "xyz"},
+		{name: "context", previewLine: diffPreviewLine{kind: diffPreviewContextLine, text: "same", leftLine: 2, rightLine: 2}, expectedBody: "same"},
+		{name: "empty body", previewLine: diffPreviewLine{kind: diffPreviewContextLine, text: "", leftLine: 3, rightLine: 3}, expectedBody: ""},
+		{name: "leading spaces", previewLine: diffPreviewLine{kind: diffPreviewAdditionLine, text: "  indented", rightLine: 4}, expectedBody: "  indented"},
+		{name: "wide first rune", previewLine: diffPreviewLine{kind: diffPreviewAdditionLine, text: "消消码", rightLine: 5}, expectedBody: "消消码"},
+	}
+
+	for _, test := range tests {
+		for _, withRail := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/rail=%v", test.name, withRail), func(t *testing.T) {
+				// GIVEN a rendered diff preview line, with and without the
+				// conversation timeline rail prefix.
+				line := renderDiffPreviewLine("a.txt", test.previewLine, 1, nil)
+				if withRail {
+					line = renderPullRequestCommitTimelineLine(renderPullRequestCommitTimelineRailPrefix(), line)
+				}
+
+				// WHEN the conversation document splits the line
+				actual := browserConversationDetailDocumentLine(firstStyledTextLineFromText(line))
+
+				// THEN the prefix ends at the separator and the body keeps
+				// every rune after it.
+				if prefix := string(actual.prefix.runes); !strings.HasSuffix(prefix, "│") {
+					t.Fatalf("expected the prefix to end with %q, actual %q", "│", prefix)
+				}
+				if actualBody := string(actual.body.runes); actualBody != test.expectedBody {
+					t.Fatalf("expected body %q, actual %q", test.expectedBody, actualBody)
+				}
+
+				// AND the full body stays searchable and selectable.
+				document := newBrowserConversationDetailDocument(line, 80, false)
+				if test.expectedBody == "" {
+					return
+				}
+				if matches := document.searchMatches(test.expectedBody); len(matches) != 1 {
+					t.Fatalf("expected one search match for %q, actual %d", test.expectedBody, len(matches))
+				}
+				rowIndex := document.lineStartRows[0]
+				if actualSelection := document.rowSelectionText(rowIndex, rowIndex); actualSelection != test.expectedBody {
+					t.Fatalf("expected selectable text %q, actual %q", test.expectedBody, actualSelection)
+				}
+			})
+		}
 	}
 }
 

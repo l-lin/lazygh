@@ -52,7 +52,9 @@ func TestActivityTimeline_GivenLongDiff_WhenWrapped_ThenBothLinesContinue(t *tes
 	}
 	actual := string(detailRowPrefixLine(document, document.rows[1]).runes)
 	// THEN
-	expected := "│       │ "
+	// The prefix ends at the separator '│': the body keeps every rune after
+	// it, including the space that follows the separator.
+	expected := "│       │"
 	if actual != expected {
 		t.Fatalf("got %q, want %q", actual, expected)
 	}

@@ -45,9 +45,9 @@ func reviewDiffDetailDocumentLine(row reviewDiffRenderedRow) detailDocumentLine 
 	}
 	if prefixColumns > 0 {
 		prefix, body := splitStyledTextLine(styledLine, prefixColumns)
-		return detailDocumentLine{prefix: prefix, body: body}
+		return detailDocumentLine{prefix: prefix, body: body, commentDecorations: row.Kind == reviewDiffRenderedRowKindInlineCommentDecoration}
 	}
-	return detailDocumentLine{body: styledLine}
+	return detailDocumentLine{body: styledLine, commentDecorations: row.Kind == reviewDiffRenderedRowKindInlineCommentDecoration}
 }
 
 func firstStyledTextLineFromText(text string) styledTextLine {

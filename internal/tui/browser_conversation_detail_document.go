@@ -24,7 +24,10 @@ func browserConversationDetailDocumentLine(styledLine styledTextLine) detailDocu
 	}
 	if len(styledLine.runes) >= 2 && (styledLine.runes[0] == '│' || styledLine.runes[0] == ' ') && styledLine.runes[1] == ' ' {
 		prefix, body := splitStyledTextLine(styledLine, 2)
-		return detailDocumentLine{prefix: prefix, body: body, preserveSingleRow: !browserConversationLineUsesDetailWordWrap(body)}
+		// Conversation body rows opt in to comment box border handling after
+		// the timeline rail is removed. Diff preview rows keep the whole
+		// body selectable and never opt in.
+		return detailDocumentLine{prefix: prefix, body: body, preserveSingleRow: !browserConversationLineUsesDetailWordWrap(body), commentDecorations: true}
 	}
 	if browserConversationLineUsesDetailWordWrap(styledLine) {
 		return detailDocumentLine{body: cloneStyledTextLine(styledLine)}
@@ -69,7 +72,10 @@ func browserConversationDiffPreviewBodyStartColumn(line styledTextLine) int {
 	if !browserConversationUsesDiffPreviewPrefix(string(line.runes[offset:separatorColumn])) {
 		return 0
 	}
-	return minInt(separatorColumn+2, len(line.runes))
+	// The separator stays in the non-selectable prefix; every rune after it
+	// belongs to the selectable body. The preview parser already removed the
+	// diff sign, so do not trim spaces here.
+	return minInt(separatorColumn+1, len(line.runes))
 }
 
 func browserConversationUsesDiffPreviewPrefix(prefix string) bool {

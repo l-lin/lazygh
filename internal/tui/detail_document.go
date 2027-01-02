@@ -8,10 +8,14 @@ import (
 var detailDocumentSequence atomic.Uint64
 
 type detailDocumentLine struct {
-	prefix                 styledTextLine
-	body                   styledTextLine
-	preserveSingleRow      bool
-	owningHeaderLine       int
+	prefix            styledTextLine
+	body              styledTextLine
+	preserveSingleRow bool
+	owningHeaderLine  int
+	// commentDecorations opts the logical line in to comment box border
+	// handling. It defaults to false: raw text and source code can contain
+	// the same glyphs as a comment box without being one.
+	commentDecorations     bool
 	hasOwningHeaderContext bool
 }
 
@@ -43,6 +47,7 @@ func newDetailDocumentFromLines(lines []detailDocumentLine, width int, wrap bool
 		text:                 []rune(strings.Join(visibleLines, "\n")),
 		prefixLines:          make([]styledTextLine, 0, len(lines)),
 		lines:                make([][]rune, 0, len(lines)),
+		commentDecorations:   make([]bool, 0, len(lines)),
 		lineStylePrefixes:    make([][]string, 0, len(lines)),
 		lineHyperlinkTargets: make([][]string, 0, len(lines)),
 		images:               make([]detailImagePlacement, 0),
@@ -65,6 +70,7 @@ func newDetailDocumentFromLines(lines []detailDocumentLine, width int, wrap bool
 		lineWrapWidth := detailDocumentLineWrapWidth(width, prefixLine, lineWrapEnabled)
 		document.prefixLines = append(document.prefixLines, prefixLine)
 		document.lines = append(document.lines, lineRunes)
+		document.commentDecorations = append(document.commentDecorations, line.commentDecorations)
 		document.lineStylePrefixes = append(document.lineStylePrefixes, lineStylePrefixes)
 		document.lineHyperlinkTargets = append(document.lineHyperlinkTargets, lineHyperlinkTargets)
 		document.lineWrapWidths = append(document.lineWrapWidths, lineWrapWidth)
@@ -295,13 +301,26 @@ func (document detailDocument) firstNonBorderRow(rowIndex int, step int) (int, b
 	return rowIndex, false
 }
 
+// hasCommentDecorations reports whether the logical line opted in to comment
+// box border handling. Out-of-range lines never opt in.
+func (document detailDocument) hasCommentDecorations(line int) bool {
+	if line < 0 || line >= len(document.commentDecorations) {
+		return false
+	}
+	return document.commentDecorations[line]
+}
+
 // rowIsCommentBorderRow reports whether the row renders a comment box
-// decoration row (see isCommentBorderRow).
+// decoration row (see isCommentBorderRow). Only lines that opted in to
+// comment decorations can be border rows.
 func (document detailDocument) rowIsCommentBorderRow(rowIndex int) bool {
 	if rowIndex < 0 || rowIndex >= len(document.rows) {
 		return false
 	}
 	line := document.rows[rowIndex].line
+	if !document.hasCommentDecorations(line) {
+		return false
+	}
 	if line < 0 || line >= len(document.lines) {
 		return false
 	}
@@ -372,6 +391,9 @@ func (document detailDocument) moveRight(position detailPosition) detailPosition
 // │ content │ row. The right at the last content character stays, the left at
 // the first content character stays, and motion never crosses to a border.
 func (document detailDocument) clampColumnToBoxContent(position detailPosition) detailPosition {
+	if !document.hasCommentDecorations(position.line) {
+		return position
+	}
 	if position.line < 0 || position.line >= len(document.lines) {
 		return position
 	}
