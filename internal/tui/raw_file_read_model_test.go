@@ -332,3 +332,18 @@ func TestBuildDetailReadModel_GivenStoryReviewRawTabDisplayed_WhenReadingModel_T
 		t.Fatalf("expected raw content, actual %q", string(document.text))
 	}
 }
+
+func TestBuildDetailReadModel_GivenLoadingRawTab_WhenBuildingModel_ThenTheDocumentShowsTheSpinner(t *testing.T) {
+	// GIVEN a raw tab that has not settled yet
+	subject := given_reviewModeRawTabProgram(t, reviewSessionModeDiff)
+
+	// WHEN the detail model builds the raw document
+	model := subject.buildDetailReadModel(80, true)
+	document := model.document()
+
+	// THEN the loading pane shows the spinner frame, not an empty document
+	expected := strings.TrimSpace(subject.loadingSpinnerFrame())
+	if actual := strings.TrimSpace(string(document.text)); actual != expected {
+		t.Fatalf("expected spinner %q, actual %q", expected, actual)
+	}
+}

@@ -17,6 +17,8 @@ func (program *Program) buildDetailReadModel(width int, includeDocumentInputs bo
 	}
 
 	model.activeTab = program.detailState.activeTab.fixedTabOrZero()
+	model.wordWrapEnabled = program.detailWordWrapEnabled()
+	model.loadingSpinner = program.loadingSpinnerFrame()
 	// The description pane replaces the tab area, so a raw tab never wins there.
 	// The raw tab must belong to the pull request on screen: the selection can
 	// move to another pull request while a raw tab stays active.
@@ -25,12 +27,11 @@ func (program *Program) buildDetailReadModel(width int, includeDocumentInputs bo
 		model.rawFileTabKnown = true
 		// The raw document is the whole pane. Skip hidden overview and review
 		// diff inputs so no consumer can mix them with the raw selection.
+		// Wrap and spinner stay set: a loading raw tab renders the spinner.
 		return model
 	}
 	model.commitDiffTab = program.detailState.commitDiffTab
-	model.wordWrapEnabled = program.detailWordWrapEnabled()
 	model.diffSplitViewEnabled = program.detailDiffSplitViewEnabled()
-	model.loadingSpinner = program.loadingSpinnerFrame()
 	model.markdownRenderer = program.markdownRenderer
 	model.connectedUserLogin = program.currentConnectedUserLogin()
 	model.reviewSession = program.reviewSessionReadModel()
