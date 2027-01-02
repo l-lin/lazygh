@@ -178,13 +178,16 @@ func replaceRenderedMarkdownImages(rendered string, width int, imageStore detail
 			continue
 		}
 
-		// Glamour wrapped the text before the token existed, so wrap the
-		// fallback to the space left on the line and indent continuations.
-		indent := 0
-		if lineStart := strings.LastIndexByte(rendered[:index], '\n') + 1; lineStart < index {
-			indent = ansi.StringWidth(rendered[lineStart:index])
-		}
-		available := width - indent
+		// Glamour wrapped the text before the token existed, so measure the space
+		// left on the built output, not on `rendered`: earlier tokens on the same
+		// line already became wider blocks here.
+		//
+		//   built:  "Text before [block]"
+		//   source: "Text before ⟪a:1⟫⟪u:1⟫"
+		//
+		// The floor keeps the fallback readable when the prefix fills the pane.
+		indent := min(currentOutputLineWidth(&builder), max(width-minimumInlineImageWidth, 0))
+		available := max(width-indent, minimumInlineImageWidth)
 		block := renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, available, imageStore, imageProtocol, terminalCellSize)
 		if indent > 0 {
 			block = strings.ReplaceAll(block, "\n", "\n"+strings.Repeat(" ", indent))
@@ -260,8 +263,17 @@ func consumeFollowingGlamourImageURLToken(rendered string, startIndex int) (stri
 	return "", startIndex, false
 }
 
+// minimumInlineImageWidth is the narrowest fallback width worth wrapping to:
+// below it the text breaks into one column per row.
+const minimumInlineImageWidth = 8
+
+func currentOutputLineWidth(builder *strings.Builder) int {
+	built := builder.String()
+	return ansi.StringWidth(built[strings.LastIndexByte(built, '\n')+1:])
+}
+
 func renderRenderedMarkdownImageBlock(altText string, imageURL string, width int, imageStore detailImageStore, imageProtocol detailImageProtocol, terminalCellSize terminalCellSizeProvider) string {
-	fallback := renderRenderedMarkdownImageFallbackWithinWidth(altText, imageURL, width)
+	fallback := renderMarkdownImageFallback(altText, imageURL, width)
 	if imageStore == nil || strings.TrimSpace(imageURL) == "" || imageProtocol == nil || !imageProtocol.Supported() {
 		return fallback
 	}
@@ -298,19 +310,25 @@ func renderRenderedMarkdownImageBlock(altText string, imageURL string, width int
 	return strings.Join(lines, "\n")
 }
 
-func renderMarkdownImageFallback(altText string, imageURL string) string {
-	return strings.Join(filterEmptyStrings([]string{renderMarkdownImageLabel(altText), renderMarkdownImageLink(imageURL)}), " ")
-}
-
 // The fallback substitutes image tokens after Glamour wrapped the text, so
 // long URLs would otherwise hard-wrap at the pane edge. Wrap them to the
 // available width; a URL has no spaces, so a hardwrap is the only fit.
-func renderRenderedMarkdownImageFallbackWithinWidth(altText, imageURL string, width int) string {
-	fallback := renderMarkdownImageFallback(altText, imageURL)
+func renderMarkdownImageFallback(altText string, imageURL string, width int) string {
+	label := renderMarkdownImageLabel(altText)
+	trimmedImageURL := strings.TrimSpace(imageURL)
+	fallback := strings.Join(filterEmptyStrings([]string{label, renderMarkdownImageLink(trimmedImageURL)}), " ")
 	if width < 1 || ansi.StringWidth(fallback) <= width {
 		return fallback
 	}
-	return ansi.Hardwrap(fallback, width, false)
+
+	// Hardwrap drops the link style on continuation rows, so wrap the plain
+	// URL and style each row, then keep the label on the first row only.
+	rows := strings.Split(ansi.Hardwrap(trimmedImageURL, max(width-ansi.StringWidth(label)-1, 1), false), "\n")
+	for index, row := range rows {
+		rows[index] = renderMarkdownImageLink(row)
+	}
+	rows[0] = strings.Join(filterEmptyStrings([]string{label, rows[0]}), " ")
+	return strings.Join(rows, "\n")
 }
 
 func renderMarkdownImageLabel(altText string) string {

@@ -232,4 +232,9 @@ func TestRenderInlineCommentBody_GivenAnImageWithALongURL_WhenRenderingNarrow_Th
 	if !strings.Contains(actual, "Autopilot") {
 		t.Fatalf("expected the heading text to stay visible, actual %q", actual)
 	}
+	// Wrapping splits the URL across rows, so compare the rows joined back.
+	joinedRows := strings.NewReplacer("\n", "", " ", "").Replace(actual)
+	if !strings.Contains(joinedRows, url) {
+		t.Fatalf("expected the wrapped URL to stay complete, actual %q", actual)
+	}
 }
