@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/l-lin/lazygh/internal/theme"
 )
 
 func TestGlamourMarkdownRenderer_GivenRex_WhenRendering_ThenEnableImagesAndMermaid(t *testing.T) {
@@ -237,4 +240,205 @@ func TestRenderInlineCommentBody_GivenAnImageWithALongURL_WhenRenderingNarrow_Th
 	if !strings.Contains(joinedRows, url) {
 		t.Fatalf("expected the wrapped URL to stay complete, actual %q", actual)
 	}
+}
+func TestRenderMarkdownImageFallback_GivenALongURL_WhenRenderingNarrow_ThenEveryURLFragmentLinksTheFullTarget(t *testing.T) {
+	const imageURL = "https://example.org/long/path/filename.png"
+
+	for _, width := range []int{7, 10, 25} {
+		actual := renderMarkdownImageFallback("alt text", imageURL, width)
+		actualDocument := newDetailDocument(actual, width)
+
+		if err := then_everyDocumentRowFitsWidth(actualDocument, width); err != nil {
+			t.Fatalf("width %d: %s", width, err)
+		}
+		if err := then_documentLinkTargetsAreOnly(imageURL, actualDocument); err != nil {
+			t.Fatalf("width %d: %s", width, err)
+		}
+		if !given_documentHasHyperlinkTarget(actualDocument, imageURL) {
+			t.Fatalf("width %d: expected the fallback to keep hyperlink metadata, actual %q", width, actual)
+		}
+		if err := then_linkAtEveryURLFragmentReturnsTheFullURL(actualDocument, imageURL); err != nil {
+			t.Fatalf("width %d: %s", width, err)
+		}
+	}
+}
+
+func TestRenderMarkdownImageFallback_GivenALongLabelAndURL_WhenRenderingNarrow_ThenTheURLStartsOnAFreshRow(t *testing.T) {
+	const imageURL = "https://example.org/long/path/filename.png"
+
+	actual := renderMarkdownImageFallback("A rather long label", imageURL, 10)
+	actualDocument := newDetailDocument(actual, 10)
+
+	if err := then_everyDocumentRowFitsWidth(actualDocument, 10); err != nil {
+		t.Fatalf("%s", err)
+	}
+	labelLine, _ := given_detailDocumentLineContaining(t, actualDocument, "rather")
+	firstURLLine := -1
+	for line := 0; line < actualDocument.lineCount(); line++ {
+		if given_lineHasHyperlinkTarget(actualDocument, line) {
+			firstURLLine = line
+			break
+		}
+	}
+	if firstURLLine <= labelLine {
+		t.Fatalf("expected the URL to start after the label rows, actual label line %d and URL line %d in %q", labelLine, firstURLLine, actual)
+	}
+	for _, row := range strings.Split(actual, "\n") {
+		if strings.TrimSpace(ansi.Strip(row)) == "" {
+			t.Fatalf("expected no empty fallback row, actual %q", actual)
+		}
+	}
+}
+
+func TestRenderMarkdownImageFallback_GivenNoURL_WhenRendering_ThenItShowsTheLabelWithoutAnEmptyRow(t *testing.T) {
+	actual := renderMarkdownImageFallback("alt text", "", 25)
+	expected := styleText(string(iconMarkdownImage)+" alt text", foregroundColorEscape(theme.InactiveTitleHex))
+
+	if actual != expected {
+		t.Fatalf("expected the styled label %q, actual %q", expected, actual)
+	}
+}
+
+func TestRenderMarkdownImageLink_GivenANonWebTarget_WhenRendering_ThenItKeepsPlainStyledText(t *testing.T) {
+	actual := renderMarkdownImageLink("mermaid:diagram", "mermaid:diagram")
+
+	if strings.Contains(actual, "\x1b]8;;") {
+		t.Fatalf("expected no OSC 8 sequence for a non-web target, actual %q", actual)
+	}
+	if !strings.Contains(actual, "mermaid:diagram") {
+		t.Fatalf("expected the placeholder text to stay visible, actual %q", actual)
+	}
+}
+
+func TestGlamourMarkdownRenderer_GivenAnImageWithATrailingHeading_WhenRenderingNarrow_ThenTheFallbackKeepsTheFullTarget(t *testing.T) {
+	const imageURL = "https://example.org/long/path/filename.png"
+	renderer := glamourMarkdownRenderer{imageStore: &fakeDetailImageStore{}, terminalCellSize: fixedTerminalCellSize{width: 8, height: 16}}
+
+	actual, actualErr := renderer.Render("### ![alt text]("+imageURL+") Autopilot", 10)
+	then_noError(t, actualErr)
+	actualDocument := newDetailDocument(actual, 10)
+
+	if err := then_everyDocumentRowFitsWidth(actualDocument, 10); err != nil {
+		t.Fatalf("%s", err)
+	}
+	if !strings.Contains(actual, "Autopilot") {
+		t.Fatalf("expected the heading text to stay visible, actual %q", actual)
+	}
+	if !given_documentHasHyperlinkTarget(actualDocument, imageURL) {
+		t.Fatalf("expected the rendered document to keep hyperlink metadata, actual %q", actual)
+	}
+}
+
+func TestGlamourMarkdownRenderer_GivenAdjacentImagesWithATrailingWord_WhenRenderingNarrow_ThenEveryRowFitsThePane(t *testing.T) {
+	renderer := glamourMarkdownRenderer{imageStore: &fakeDetailImageStore{}, terminalCellSize: fixedTerminalCellSize{width: 8, height: 16}}
+	markdown := "![one](https://example.org/one.png) ![two](https://example.org/two.png) tail"
+
+	actual, actualErr := renderer.Render(markdown, 10)
+	then_noError(t, actualErr)
+	actualDocument := newDetailDocument(actual, 10)
+
+	if err := then_everyDocumentRowFitsWidth(actualDocument, 10); err != nil {
+		t.Fatalf("%s", err)
+	}
+	if !strings.Contains(actual, "tail") {
+		t.Fatalf("expected the trailing word to stay visible, actual %q", actual)
+	}
+	if !given_documentHasHyperlinkTarget(actualDocument, "https://example.org/one.png") || !given_documentHasHyperlinkTarget(actualDocument, "https://example.org/two.png") {
+		t.Fatalf("expected both image links to keep hyperlink metadata, actual %q", actual)
+	}
+}
+
+func TestGlamourMarkdownRenderer_GivenAQuotedImage_WhenRenderingNarrow_ThenEveryRowFitsThePane(t *testing.T) {
+	const imageURL = "https://example.org/long/path/filename.png"
+	renderer := glamourMarkdownRenderer{imageStore: &fakeDetailImageStore{}, terminalCellSize: fixedTerminalCellSize{width: 8, height: 16}}
+
+	actual, actualErr := renderer.Render("> quoted ![alt text]("+imageURL+")", 10)
+	then_noError(t, actualErr)
+	actualDocument := newDetailDocument(actual, 10)
+
+	if err := then_everyDocumentRowFitsWidth(actualDocument, 10); err != nil {
+		t.Fatalf("%s", err)
+	}
+	if !given_documentHasHyperlinkTarget(actualDocument, imageURL) {
+		t.Fatalf("expected the quoted image to keep hyperlink metadata, actual %q", actual)
+	}
+}
+
+func TestGlamourMarkdownRenderer_GivenATextFilledLine_WhenRenderingAnImage_ThenTheFallbackKeepsTheFullTarget(t *testing.T) {
+	const imageURL = "https://example.org/long/path/filename.png"
+	renderer := glamourMarkdownRenderer{imageStore: &fakeDetailImageStore{}, terminalCellSize: fixedTerminalCellSize{width: 8, height: 16}}
+
+	actual, actualErr := renderer.Render(strings.Repeat("word ", 12)+"![alt text]("+imageURL+")", 25)
+	then_noError(t, actualErr)
+	actualDocument := newDetailDocument(actual, 25)
+
+	if err := then_everyDocumentRowFitsWidth(actualDocument, 25); err != nil {
+		t.Fatalf("%s", err)
+	}
+	if !given_documentHasHyperlinkTarget(actualDocument, imageURL) {
+		t.Fatalf("expected the image to keep hyperlink metadata, actual %q", actual)
+	}
+}
+
+func then_everyDocumentRowFitsWidth(document detailDocument, width int) error {
+	for line := 0; line < document.lineCount(); line++ {
+		if rowWidth := ansi.StringWidth(string(document.lines[line])); rowWidth > width {
+			return fmt.Errorf("line %d: expected width %d, actual %d in %q", line, width, rowWidth, string(document.lines[line]))
+		}
+	}
+	return nil
+}
+
+func then_linkAtEveryURLFragmentReturnsTheFullURL(document detailDocument, target string) error {
+	checked := 0
+	for line := 0; line < document.lineCount(); line++ {
+		for column, actual := range document.lineHyperlinkTargets[line] {
+			if actual == "" {
+				continue
+			}
+			checked++
+			opened, ok := document.linkAt(detailPosition{line: line, column: column})
+			if !ok || opened != target {
+				return fmt.Errorf("line %d column %d: expected link %q, actual %q (ok %v)", line, column, target, opened, ok)
+			}
+		}
+	}
+	if checked == 0 {
+		return fmt.Errorf("expected at least one linked fragment")
+	}
+	return nil
+}
+
+func then_documentLinkTargetsAreOnly(target string, document detailDocument) error {
+	for line := 0; line < document.lineCount(); line++ {
+		for column, actual := range document.lineHyperlinkTargets[line] {
+			if actual == "" {
+				continue
+			}
+			if actual != target {
+				return fmt.Errorf("line %d column %d: expected target %q, actual %q", line, column, target, actual)
+			}
+		}
+	}
+	return nil
+}
+
+func given_lineHasHyperlinkTarget(document detailDocument, line int) bool {
+	for _, actual := range document.lineHyperlinkTargets[line] {
+		if actual != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func given_documentHasHyperlinkTarget(document detailDocument, target string) bool {
+	for line := 0; line < document.lineCount(); line++ {
+		for _, actual := range document.lineHyperlinkTargets[line] {
+			if actual == target {
+				return true
+			}
+		}
+	}
+	return false
 }

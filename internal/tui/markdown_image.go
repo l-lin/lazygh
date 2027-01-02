@@ -185,15 +185,40 @@ func replaceRenderedMarkdownImages(rendered string, width int, imageStore detail
 		//   built:  "Text before [block]"
 		//   source: "Text before ⟪a:1⟫⟪u:1⟫"
 		//
-		// The floor keeps the fallback readable when the prefix fills the pane.
-		indent := min(currentOutputLineWidth(&builder), max(width-minimumInlineImageWidth, 0))
-		available := max(width-indent, minimumInlineImageWidth)
+		// When the prefix leaves less than the preferred minimum, the block
+		// moves to a fresh row instead of overflowing the pane. The floor of 8
+		// stays a preference: it never makes the block wider than the pane.
+		lineWidth := currentOutputLineWidth(&builder)
+		indent, available := 0, width
+		switch {
+		case width < 1:
+			// Unknown width: keep the narrow fallback the only safe choice.
+			available = minimumInlineImageWidth
+		case lineWidth == 0:
+			available = width
+		case width-lineWidth >= minimumInlineImageWidth:
+			indent, available = lineWidth, width-lineWidth
+		default:
+			builder.WriteString("\n")
+			available = width
+		}
 		block := renderRenderedMarkdownImageBlock(imageToken.altText, imageToken.imageURL, available, imageStore, imageProtocol, terminalCellSize)
 		if indent > 0 {
 			block = strings.ReplaceAll(block, "\n", "\n"+strings.Repeat(" ", indent))
 		}
 		builder.WriteString(block)
 		index = afterURLIndex
+
+		// Text after a multiline block cannot fit the last block row. Start it
+		// on a fresh row when it does not fit; keep any following newline as is.
+		if strings.ContainsRune(block, '\n') {
+			if trailing, ok := trailingTextOnRenderedLine(rendered, index); ok {
+				lastRow := block[strings.LastIndexByte(block, '\n')+1:]
+				if ansi.StringWidth(lastRow)+ansi.StringWidth(trailing) > width {
+					builder.WriteString("\n")
+				}
+			}
+		}
 	}
 
 	return builder.String()
@@ -311,38 +336,91 @@ func renderRenderedMarkdownImageBlock(altText string, imageURL string, width int
 }
 
 // The fallback substitutes image tokens after Glamour wrapped the text, so
-// long URLs would otherwise hard-wrap at the pane edge. Wrap them to the
-// available width; a URL has no spaces, so a hardwrap is the only fit.
+// long URLs would otherwise hard-wrap at the pane edge. Wrap the label and
+// the URL on separate rows: sharing rows pushes one of them into a single
+// column. A URL has no spaces, so a hardwrap is the only fit.
 func renderMarkdownImageFallback(altText string, imageURL string, width int) string {
 	label := renderMarkdownImageLabel(altText)
 	trimmedImageURL := strings.TrimSpace(imageURL)
-	fallback := strings.Join(filterEmptyStrings([]string{label, renderMarkdownImageLink(trimmedImageURL)}), " ")
+	fallback := strings.Join(filterEmptyStrings([]string{label, renderMarkdownImageLink(trimmedImageURL, trimmedImageURL)}), " ")
 	if width < 1 || ansi.StringWidth(fallback) <= width {
 		return fallback
 	}
 
-	// Hardwrap drops the link style on continuation rows, so wrap the plain
-	// URL and style each row, then keep the label on the first row only.
-	rows := strings.Split(ansi.Hardwrap(trimmedImageURL, max(width-ansi.StringWidth(label)-1, 1), false), "\n")
-	for index, row := range rows {
-		rows[index] = renderMarkdownImageLink(row)
+	// Hardwrap drops the styles, so wrap the plain text and style each row.
+	rows := make([]string, 0, 4)
+	for _, row := range strings.Split(ansi.Hardwrap(markdownImageFallbackLabel(altText), width, false), "\n") {
+		if row != "" {
+			rows = append(rows, styleText(row, foregroundColorEscape(theme.InactiveTitleHex)))
+		}
 	}
-	rows[0] = strings.Join(filterEmptyStrings([]string{label, rows[0]}), " ")
+	for _, row := range strings.Split(ansi.Hardwrap(trimmedImageURL, width, false), "\n") {
+		if row != "" {
+			// Keep the full target on every fragment so the link opener and
+			// linkAt read the whole URL, not the wrapped piece.
+			rows = append(rows, renderMarkdownImageLink(trimmedImageURL, row))
+		}
+	}
 	return strings.Join(rows, "\n")
 }
 
-func renderMarkdownImageLabel(altText string) string {
+func markdownImageFallbackLabel(altText string) string {
 	trimmedAltText := strings.TrimSpace(altText)
 	if trimmedAltText == "" {
 		trimmedAltText = "Image"
 	}
-	return styleText(iconMarkdownImage+" "+trimmedAltText, foregroundColorEscape(theme.InactiveTitleHex))
+	return iconMarkdownImage + " " + trimmedAltText
 }
 
-func renderMarkdownImageLink(imageURL string) string {
-	trimmedImageURL := strings.TrimSpace(imageURL)
-	if trimmedImageURL == "" {
+func renderMarkdownImageLabel(altText string) string {
+	return styleText(markdownImageFallbackLabel(altText), foregroundColorEscape(theme.InactiveTitleHex))
+}
+
+func renderMarkdownImageLink(target string, fragment string) string {
+	trimmedFragment := strings.TrimSpace(fragment)
+	if trimmedFragment == "" {
 		return ""
 	}
-	return styleText(trimmedImageURL, foregroundColorEscape(theme.MarkdownLinkHex), underlineEscape)
+	trimmedTarget := strings.TrimSpace(target)
+	if isWebHyperlinkTarget(trimmedTarget) {
+		return hyperlinkText(trimmedTarget, styleText(trimmedFragment, foregroundColorEscape(theme.MarkdownLinkHex), underlineEscape))
+	}
+	// Non-web placeholders such as Mermaid keep plain styled text.
+	return styleText(trimmedFragment, foregroundColorEscape(theme.MarkdownLinkHex), underlineEscape)
+}
+
+// isWebHyperlinkTarget reports whether target is safe to embed in an OSC 8
+// sequence: an HTTP or HTTPS URL without control characters.
+func isWebHyperlinkTarget(target string) bool {
+	if target == "" {
+		return false
+	}
+	lowered := strings.ToLower(target)
+	if !strings.HasPrefix(lowered, "http://") && !strings.HasPrefix(lowered, "https://") {
+		return false
+	}
+	for _, character := range target {
+		if unicode.IsControl(character) {
+			return false
+		}
+	}
+	return true
+}
+
+// trailingTextOnRenderedLine returns the plain text between the current index
+// and the next newline, when the line carries a visible token or text after
+// the block. ok=false when the line ends or only whitespace follows.
+func trailingTextOnRenderedLine(rendered string, index int) (string, bool) {
+	rest := rendered[index:]
+	if newlineIndex := strings.IndexByte(rest, '\n'); newlineIndex >= 0 {
+		rest = rest[:newlineIndex]
+	}
+	if strings.TrimSpace(rest) == "" {
+		return "", false
+	}
+	plain := ansi.Strip(rest)
+	if strings.TrimSpace(plain) == "" {
+		return "", false
+	}
+	return plain, true
 }
