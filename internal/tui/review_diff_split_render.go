@@ -81,11 +81,21 @@ func buildReviewDiffSplitFileRowsContentWithOwnership(file reviewDiffFile, rende
 func buildReviewDiffSplitFileContentRows(file reviewDiffFile, renderer MarkdownRenderer, width int, wordWrap bool, numberWidth int, collapsedThreadIDs map[string]bool, connectedUserLogin string) []reviewDiffRenderedRow {
 	layout := reviewDiffSplitLayoutFor(file, width, numberWidth)
 	if layout == reviewDiffSplitLayoutUnified {
-		// The narrow fallback keeps word wrap off; the combined row would not
-		// fit two columns.
-		return buildReviewDiffFileContentRowsForViewerAndWordWrap(file, renderer, width, false, collapsedThreadIDs, connectedUserLogin)
+		// The narrow fallback renders one combined row per line. The document
+		// may wrap it like any other text, so honor the user wrap setting.
+		return buildReviewDiffFileContentRowsForViewerAndWordWrap(file, renderer, width, wordWrap, collapsedThreadIDs, connectedUserLogin)
 	}
 
+	rows := buildReviewDiffSplitLayoutRows(file, renderer, width, wordWrap, layout, numberWidth, collapsedThreadIDs, connectedUserLogin)
+	// Split rows already hold their final screen width, one row per screen
+	// line. Mark the whole slice so the document does not wrap them again.
+	for index := range rows {
+		rows[index].Prewrapped = true
+	}
+	return rows
+}
+
+func buildReviewDiffSplitLayoutRows(file reviewDiffFile, renderer MarkdownRenderer, width int, wordWrap bool, layout reviewDiffSplitLayout, numberWidth int, collapsedThreadIDs map[string]bool, connectedUserLogin string) []reviewDiffRenderedRow {
 	rows := make([]reviewDiffRenderedRow, 0)
 	placeholder := reviewDiffPlaceholderText(file)
 	if placeholder != "" {
@@ -322,30 +332,32 @@ type reviewDiffSplitChunk struct {
 }
 
 // reviewDiffSplitBodyChunks splits a line body into column chunks by display
-// width, so wide runes never push a chunk past contentWidth. With wrap on it
-// returns one chunk per display-width window; with wrap off it returns a
-// single clipped chunk.
+// width, so wide runes never push a chunk past contentWidth. A chunk break
+// happens only before a positive-width grapheme cluster that overflows the
+// remaining width, so a multi-rune cluster such as an emoji with a joiner
+// stays whole. With wrap on it returns one chunk per display-width window;
+// with wrap off it stops at the first overflow and returns a single chunk.
 func reviewDiffSplitBodyChunks(text string, contentWidth int, wrap bool) []reviewDiffSplitChunk {
 	if contentWidth < 1 {
 		contentWidth = 1
 	}
-	if !wrap {
-		return []reviewDiffSplitChunk{{text: clipReviewDiffSplitBody(text, contentWidth)}}
-	}
 	chunks := make([]reviewDiffSplitChunk, 0)
 	runes := []rune(text)
+	runeWidths := graphemeClusterRuneWidths(runes)
 	chunkStart := 0
-	chunkWidth := 0
-	for index, r := range runes {
-		runeWidth := uniseg.StringWidth(string(r))
-		// index > chunkStart keeps a rune wider than the column from
+	used := 0
+	for index, runeWidth := range runeWidths {
+		// index > chunkStart keeps a cluster wider than the column from
 		// producing an empty chunk; the padding then clamps to zero.
-		if chunkWidth+runeWidth > contentWidth && index > chunkStart {
+		if runeWidth > 0 && used+runeWidth > contentWidth && index > chunkStart {
 			chunks = append(chunks, reviewDiffSplitChunk{text: string(runes[chunkStart:index]), runeStart: chunkStart})
+			if !wrap {
+				return chunks
+			}
 			chunkStart = index
-			chunkWidth = 0
+			used = 0
 		}
-		chunkWidth += runeWidth
+		used += runeWidth
 	}
 	if chunkStart < len(runes) {
 		chunks = append(chunks, reviewDiffSplitChunk{text: string(runes[chunkStart:]), runeStart: chunkStart})
@@ -374,22 +386,6 @@ func reviewDiffSplitChunkRanges(ranges []styledRuneRange, chunk reviewDiffSplitC
 		out = append(out, styledRuneRange{start: clipStart - start, end: clipEnd - start, prefix: r.prefix})
 	}
 	return out
-}
-
-// clipReviewDiffSplitBody clips the body to the column display width so a
-// wrap-off row never wraps. Intraline ranges past the clip are dropped by
-// the caller.
-func clipReviewDiffSplitBody(text string, contentWidth int) string {
-	runes := []rune(text)
-	width := 0
-	for index, r := range runes {
-		runeWidth := uniseg.StringWidth(string(r))
-		if width+runeWidth > contentWidth {
-			return string(runes[:index])
-		}
-		width += runeWidth
-	}
-	return text
 }
 
 // reviewDiffSplitBlankCell renders an empty side cell. It keeps the gutter

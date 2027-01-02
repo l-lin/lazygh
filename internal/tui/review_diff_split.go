@@ -42,13 +42,6 @@ func reviewDiffSplitLayoutFor(file reviewDiffFile, width int, numberWidth int) r
 	return reviewDiffSplitLayoutSplit
 }
 
-// reviewDiffDocumentWordWrap keeps split diff rows on one screen row: the
-// split renderer already wraps and clips bodies, so the document must not
-// wrap them again.
-func reviewDiffDocumentWordWrap(splitViewEnabled bool, wordWrapEnabled bool) bool {
-	return !splitViewEnabled && wordWrapEnabled
-}
-
 // reviewDiffSplitRow is one screen row of a split diff. A row can carry a
 // left line, a right line, or both. Index fields point into hunk.Lines for
 // intraline range lookup. Index fields keep the zero value when the side is

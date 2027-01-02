@@ -180,3 +180,88 @@ func reviewDiffDocumentRowCountForLine(document detailDocument, lineIndex int) i
 	}
 	return count
 }
+
+func TestDetailDocument_GivenPreservedRowLongerThanPane_WhenLookingUpRows_ThenEachRowKeepsItsLastCharacter(t *testing.T) {
+	// GIVEN a preserved row longer than the pane followed by a wrappable row
+	given_longPreserved := strings.Repeat("x", 50)
+	given_wrappable := strings.Repeat("y", 30)
+	given_lines := []detailDocumentLine{
+		{body: styledTextLine{runes: []rune(given_longPreserved)}, preserveSingleRow: true},
+		{body: styledTextLine{runes: []rune(given_wrappable)}},
+	}
+	given_document := newDetailDocumentFromLines(given_lines, 20, true)
+
+	// WHEN the lookup walks the rows of the preserved line
+	preservedRow := given_document.lineStartRows[0]
+	actualPreserved := given_document.positionForRow(preservedRow, 1000)
+	expectedPreserved := detailPosition{line: 0, column: 49}
+	if actualPreserved != expectedPreserved {
+		t.Fatalf("expected the preserved row to end at %v, actual %v", expectedPreserved, actualPreserved)
+	}
+	if actualColumn := given_document.screenColumnForPosition(actualPreserved); actualColumn != 49 {
+		t.Fatalf("expected screen column 49 for the preserved row, actual %d", actualColumn)
+	}
+
+	// AND the lookup walks the rows of the wrappable line
+	wrappedRowCount := reviewDiffDocumentRowCountForLine(given_document, 1)
+	expectedWrappedRows := 2
+	if wrappedRowCount != expectedWrappedRows {
+		t.Fatalf("expected the wrappable line to span %d rows, actual %d", expectedWrappedRows, wrappedRowCount)
+	}
+	lastRow := given_document.lineStartRows[1] + expectedWrappedRows - 1
+	actualLast := given_document.positionForRow(lastRow, 1000)
+	expectedLast := detailPosition{line: 1, column: 29}
+	if actualLast != expectedLast {
+		t.Fatalf("expected the last wrapped row to end at %v, actual %v", expectedLast, actualLast)
+	}
+}
+
+func TestReviewDiffDetailDocument_GivenUnifiedFallbackRows_WhenWordWrapIsOn_ThenLongLinesWrap(t *testing.T) {
+	given_file := given_reviewDiffFileWithLongLine(strings.Repeat("fallback-segment-", 6))
+	given_numberWidth := reviewDiffLineNumberWidth(given_file.Hunks)
+
+	// GIVEN the narrow width that forces the unified fallback
+	given_width := 50
+	given_rows := buildReviewDiffSplitFileContentRows(given_file, nil, given_width, true, given_numberWidth, nil, "")
+
+	// WHEN the document builds with word wrap on
+	given_document := newReviewDiffDetailDocumentWithWordWrap(given_rows, given_width, true)
+	lineIndex, actualLine := given_detailDocumentLineContaining(t, given_document, "fallback-segment-")
+
+	// THEN the fallback row wraps across visible rows
+	if actual := reviewDiffDocumentRowCountForLine(given_document, lineIndex); actual < 2 {
+		t.Fatalf("expected the fallback line to wrap, actual %d rows for %q", actual, actualLine)
+	}
+}
+
+func TestReviewDiffDetailDocument_GivenUnifiedFallbackRows_WhenWordWrapIsOff_ThenLongLinesStayOnOneRow(t *testing.T) {
+	given_file := given_reviewDiffFileWithLongLine(strings.Repeat("fallback-segment-", 6))
+	given_numberWidth := reviewDiffLineNumberWidth(given_file.Hunks)
+
+	given_width := 50
+	given_rows := buildReviewDiffSplitFileContentRows(given_file, nil, given_width, false, given_numberWidth, nil, "")
+
+	given_document := newReviewDiffDetailDocumentWithWordWrap(given_rows, given_width, false)
+	lineIndex, _ := given_detailDocumentLineContaining(t, given_document, "fallback-segment-")
+
+	expected := 1
+	if actual := reviewDiffDocumentRowCountForLine(given_document, lineIndex); actual != expected {
+		t.Fatalf("expected the fallback line to stay on %d row, actual %d", expected, actual)
+	}
+}
+
+func TestReviewDiffSplitLayoutFor_GivenWidth50_WhenResolvingLayouts_ThenAddedFilesUseOneColumnAndModifiedFilesFallBack(t *testing.T) {
+	given_added := given_splitViewFileWithChangeType(reviewDiffChangeTypeAdded)
+	given_addedActual := reviewDiffSplitLayoutFor(given_added, 50, reviewDiffLineNumberWidth(given_added.Hunks))
+	given_addedExpected := reviewDiffSplitLayoutRightOnly
+	if given_addedActual != given_addedExpected {
+		t.Fatalf("expected the added file to use one column, actual %d", given_addedActual)
+	}
+
+	given_modified := given_splitViewModifiedFile()
+	given_modifiedActual := reviewDiffSplitLayoutFor(given_modified, 50, reviewDiffLineNumberWidth(given_modified.Hunks))
+	given_modifiedExpected := reviewDiffSplitLayoutUnified
+	if given_modifiedActual != given_modifiedExpected {
+		t.Fatalf("expected the modified file to fall back, actual %d", given_modifiedActual)
+	}
+}

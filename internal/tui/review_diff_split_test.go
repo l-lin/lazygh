@@ -767,3 +767,160 @@ func TestBuildReviewDiffSplitFileContentRows_GivenAnOrphanThread_WhenRendering_T
 		t.Fatal("expected the orphan thread block to render")
 	}
 }
+
+func TestReviewDiffSplitBodyChunks_GivenEmojiWithJoiner_WhenClipping_ThenTheClusterStaysWhole(t *testing.T) {
+	// GIVEN a body that starts with a multi-rune grapheme cluster
+	given_text := "👩‍💻abc"
+	given_width := 2
+
+	// WHEN the wrap-off path clips the body
+	actual := reviewDiffSplitBodyChunks(given_text, given_width, false)
+
+	// THEN the clip keeps the complete cluster and drops the overflow
+	expected := []reviewDiffSplitChunk{{text: "👩‍💻"}}
+	if len(actual) != len(expected) || actual[0] != expected[0] {
+		t.Fatalf("expected chunks %v, actual %v", expected, actual)
+	}
+}
+
+func TestReviewDiffSplitBodyChunks_GivenCombiningAccent_WhenWrapping_ThenTheAccentStaysWithItsBase(t *testing.T) {
+	// GIVEN a base rune followed by a zero-width combining accent
+	given_text := "e\u0301abc"
+
+	// WHEN the wrap path splits at width 2
+	actual := reviewDiffSplitBodyChunks(given_text, 2, true)
+
+	// THEN the first chunk keeps the base rune and its accent, width 1
+	expected := []reviewDiffSplitChunk{
+		{text: "e\u0301a", runeStart: 0},
+		{text: "bc", runeStart: 3},
+	}
+	if len(actual) != len(expected) {
+		t.Fatalf("expected %d chunks, actual %d (%v)", len(expected), len(actual), actual)
+	}
+	for index := range expected {
+		if actual[index] != expected[index] {
+			t.Fatalf("expected chunk %d %+v, actual %+v", index, expected[index], actual[index])
+		}
+	}
+}
+
+func TestReviewDiffSplitBodyChunks_GivenWideText_WhenRejoiningWrappedChunks_ThenTheOriginalTextIsRecovered(t *testing.T) {
+	given_text := "👩‍💻消e\u0301XYZ"
+
+	actual := reviewDiffSplitBodyChunks(given_text, 3, true)
+
+	joined := strings.Builder{}
+	for _, chunk := range actual {
+		joined.WriteString(chunk.text)
+	}
+	expected := given_text
+	if joined.String() != expected {
+		t.Fatalf("expected rejoin %q, actual %q", expected, joined.String())
+	}
+}
+
+func TestSplitPrefixRuneOffset_GivenWideRunesInPrefix_WhenConvertingColumns_ThenItReturnsTheRuneOffset(t *testing.T) {
+	given_line := firstStyledTextLineFromText(styleText("消消", "") + "abc")
+
+	// The prefix covers 4 display columns: both wide runes.
+	actual := splitPrefixRuneOffset(given_line, 4)
+	expected := 2
+
+	if actual != expected {
+		t.Fatalf("expected rune offset %d, actual %d", expected, actual)
+	}
+}
+
+func TestSplitPrefixRuneOffset_GivenANarrowPrefix_WhenConvertingColumns_ThenItMatchesTheRuneCount(t *testing.T) {
+	given_line := firstStyledTextLineFromText("1│-")
+
+	actual := splitPrefixRuneOffset(given_line, 3)
+	expected := 3
+
+	if actual != expected {
+		t.Fatalf("expected rune offset %d, actual %d", expected, actual)
+	}
+}
+
+func TestReviewDiffDetailDocument_GivenWideLeftCell_WhenBuildingTheDocument_ThenTheRightBodyStaysSelectable(t *testing.T) {
+	// GIVEN a split pair whose left cell holds wide runes
+	given_file := given_splitViewModifiedFile()
+	given_pair := reviewDiffSplitRow{
+		Left:       reviewDiffLine{Kind: reviewDiffDeletionLine, Text: "消消", LeftLine: 1, Side: reviewDiffLineSideLeft},
+		HasLeft:    true,
+		LeftIndex:  0,
+		Right:      reviewDiffLine{Kind: reviewDiffAdditionLine, Text: "abc", RightLine: 1, Side: reviewDiffLineSideRight},
+		HasRight:   true,
+		RightIndex: 1,
+	}
+	given_rows := reviewDiffSplitRenderedRows(given_file, given_pair, reviewDiffSplitLayoutSplit, 2, 100, true, nil, false)
+
+	// WHEN the document builds from the split rows
+	given_document := newReviewDiffDetailDocumentWithWordWrap(given_rows, 100, true)
+	lineIndex, _ := given_detailDocumentLineContaining(t, given_document, "abc")
+	actual := string(given_document.lines[lineIndex])
+
+	// THEN the prefix stops at the separator and the body keeps +abc whole
+	expected := "+abc"
+	if !strings.HasPrefix(actual, expected) {
+		t.Fatalf("expected the body to start with %q, actual %q", expected, actual)
+	}
+}
+
+func TestBuildReviewDiffSplitFileContentRows_GivenASplitLayout_WhenRendering_ThenEveryRowIsPrewrapped(t *testing.T) {
+	given_file := given_splitViewModifiedFile()
+
+	actual := buildReviewDiffSplitFileContentRows(given_file, nil, 100, true, reviewDiffLineNumberWidth(given_file.Hunks), nil, "")
+
+	expected := true
+	if len(actual) == 0 {
+		t.Fatal("expected rendered rows")
+	}
+	for index, row := range actual {
+		if row.Prewrapped != expected {
+			t.Fatalf("expected row %d to be prewrapped, actual %+v", index, row)
+		}
+	}
+}
+
+func TestBuildReviewDiffSplitFileContentRows_GivenTheUnifiedFallback_WhenRendering_ThenRowsAreNotPrewrapped(t *testing.T) {
+	given_file := given_splitViewModifiedFile()
+	// Below the 69-column minimum for a split pair, the file renders unified.
+	given_width := 50
+
+	actual := buildReviewDiffSplitFileContentRows(given_file, nil, given_width, true, reviewDiffLineNumberWidth(given_file.Hunks), nil, "")
+
+	expected := false
+	for index, row := range actual {
+		if row.Prewrapped != expected {
+			t.Fatalf("expected fallback row %d to stay wrappable, actual %+v", index, row)
+		}
+	}
+}
+
+func TestReviewDiffDetailDocument_GivenPrewrappedSplitRows_WhenWordWrapIsOn_ThenTheRendererLayoutWins(t *testing.T) {
+	// GIVEN a split row whose body wraps into two chunks at render time
+	given_file := given_splitViewModifiedFile()
+	given_pair := reviewDiffSplitRow{
+		Left:       reviewDiffLine{Kind: reviewDiffDeletionLine, Text: strings.Repeat("L", 25), LeftLine: 2, Side: reviewDiffLineSideLeft},
+		HasLeft:    true,
+		LeftIndex:  0,
+		Right:      reviewDiffLine{Kind: reviewDiffAdditionLine, Text: strings.Repeat("R", 25), RightLine: 2, Side: reviewDiffLineSideRight},
+		HasRight:   true,
+		RightIndex: 1,
+	}
+	given_rows := reviewDiffSplitRenderedRows(given_file, given_pair, reviewDiffSplitLayoutSplit, 2, 60, true, nil, false)
+	if len(given_rows) != 2 {
+		t.Fatalf("expected two wrapped render rows, actual %d", len(given_rows))
+	}
+
+	// WHEN the document builds with the user word wrap on
+	given_document := newReviewDiffDetailDocumentWithWordWrap(given_rows, 60, true)
+
+	// THEN each render row stays on one document row: no double wrapping
+	expected := 2
+	if actual := given_document.rowCount(); actual != expected {
+		t.Fatalf("expected %d document rows, actual %d", expected, actual)
+	}
+}

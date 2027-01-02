@@ -36,18 +36,37 @@ func reviewDiffDetailDocumentLine(row reviewDiffRenderedRow) detailDocumentLine 
 	//
 	// A split row carries its own prefix width: the first '│' is the left cell
 	// border, not the end of the prefix, so the scan below cannot find it.
+	// SplitBodyStartColumn counts terminal columns; the split needs a rune
+	// offset, which differs when the prefix holds wide runes.
 	prefixColumns := row.GutterRailColumns
 	if row.Kind == reviewDiffRenderedRowKindDiffLine {
 		prefixColumns = row.SplitBodyStartColumn
-		if prefixColumns == 0 {
+		if prefixColumns > 0 {
+			prefixColumns = splitPrefixRuneOffset(styledLine, prefixColumns)
+		} else {
 			prefixColumns = reviewDiffStyledLineBodyStartColumn(styledLine)
 		}
 	}
 	if prefixColumns > 0 {
 		prefix, body := splitStyledTextLine(styledLine, prefixColumns)
-		return detailDocumentLine{prefix: prefix, body: body, commentDecorations: row.Kind == reviewDiffRenderedRowKindInlineCommentDecoration}
+		return detailDocumentLine{prefix: prefix, body: body, preserveSingleRow: row.Prewrapped, commentDecorations: row.Kind == reviewDiffRenderedRowKindInlineCommentDecoration}
 	}
-	return detailDocumentLine{body: styledLine, commentDecorations: row.Kind == reviewDiffRenderedRowKindInlineCommentDecoration}
+	return detailDocumentLine{body: styledLine, preserveSingleRow: row.Prewrapped, commentDecorations: row.Kind == reviewDiffRenderedRowKindInlineCommentDecoration}
+}
+
+// splitPrefixRuneOffset converts a display-column prefix boundary to the rune
+// offset where splitStyledTextLine cuts the line. Terminal columns and runes
+// differ when the prefix holds wide runes: the offset must include every
+// complete grapheme cluster up to the boundary.
+func splitPrefixRuneOffset(line styledTextLine, columns int) int {
+	used := 0
+	for index, runeWidth := range graphemeClusterRuneWidths(line.runes) {
+		if runeWidth > 0 && used+runeWidth > columns {
+			return index
+		}
+		used += runeWidth
+	}
+	return len(line.runes)
 }
 
 func firstStyledTextLineFromText(text string) styledTextLine {

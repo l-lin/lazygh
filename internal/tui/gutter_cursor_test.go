@@ -306,3 +306,50 @@ func TestBrowserChangesCursor_GivenInlineThreadRowAtLogicalColumnZero_WhenRender
 		t.Fatalf("expected logical thread cursor column %d after moving to row start, actual %d", expectedCursorColumn, subject.detailState.viewState.cursor.column)
 	}
 }
+
+func TestDetailDocument_GivenWideRunesInPrefix_WhenMeasuringTheCursor_ThenItCountsDisplayColumns(t *testing.T) {
+	// GIVEN a document whose prefix holds wide runes
+	given_lines := []detailDocumentLine{{
+		prefix: styledTextLine{runes: []rune("消消")},
+		body:   styledTextLine{runes: []rune("abc")},
+	}}
+	given_document := newDetailDocumentFromLines(given_lines, 80, false)
+
+	// WHEN the visual column of the first body rune is measured
+	actual := given_document.visualScreenColumnForPosition(detailPosition{line: 0, column: 0})
+
+	// THEN the prefix counts 4 display columns, not 2 runes
+	expected := 4
+	if actual != expected {
+		t.Fatalf("expected visual column %d, actual %d", expected, actual)
+	}
+}
+
+func TestReviewDiffDetailDocument_GivenWideLeftCell_WhenSearchingAndSelecting_ThenTheRightBodyStaysIntact(t *testing.T) {
+	// GIVEN a split pair with a wide deletion on the left and a plain addition
+	given_file := given_splitViewModifiedFile()
+	given_pair := reviewDiffSplitRow{
+		Left:       reviewDiffLine{Kind: reviewDiffDeletionLine, Text: "消消", LeftLine: 1, Side: reviewDiffLineSideLeft},
+		HasLeft:    true,
+		LeftIndex:  0,
+		Right:      reviewDiffLine{Kind: reviewDiffAdditionLine, Text: "abc", RightLine: 1, Side: reviewDiffLineSideRight},
+		HasRight:   true,
+		RightIndex: 1,
+	}
+	given_rows := reviewDiffSplitRenderedRows(given_file, given_pair, reviewDiffSplitLayoutSplit, 2, 100, true, nil, false)
+	given_document := newReviewDiffDetailDocumentWithWordWrap(given_rows, 100, true)
+	lineIndex, _ := given_detailDocumentLineContaining(t, given_document, "abc")
+
+	// WHEN the body is searched and selected
+	if matches := given_document.searchMatches("abc"); len(matches) != 1 {
+		t.Fatalf("expected one search match, actual %d", len(matches))
+	}
+	rowIndex := given_document.lineStartRows[lineIndex]
+	actual := given_document.rowSelectionText(rowIndex, rowIndex)
+
+	// THEN the selectable body holds the sign and every rune
+	expected := "+abc"
+	if actual != expected {
+		t.Fatalf("expected selectable %q, actual %q", expected, actual)
+	}
+}

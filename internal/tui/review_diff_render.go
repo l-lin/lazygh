@@ -37,6 +37,11 @@ type reviewDiffRenderedRow struct {
 	// of a split diff row: the left cell, the middle separator, and the right
 	// cell gutter. Zero means the row is not a split pair.
 	SplitBodyStartColumn int
+	// Prewrapped marks rows the renderer already laid out at the final screen
+	// width: split diff rows and their thread blocks. The document keeps them
+	// on one row. Unified fallback rows leave it false so the document may
+	// wrap them.
+	Prewrapped bool
 }
 
 const (

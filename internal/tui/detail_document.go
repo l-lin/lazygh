@@ -68,6 +68,13 @@ func newDetailDocumentFromLines(lines []detailDocumentLine, width int, wrap bool
 		lineHyperlinkTargets := append([]string(nil), bodyLine.hyperlinkTargets...)
 		lineWrapEnabled := wrap && !line.preserveSingleRow
 		lineWrapWidth := detailDocumentLineWrapWidth(width, prefixLine, lineWrapEnabled)
+		// A preserved row spans one screen row even when it is longer than the
+		// pane. Row and column lookups divide by the wrap width, so give the
+		// row a wrap width that covers the whole line; otherwise the lookups
+		// would split a row the renderer already laid out.
+		if line.preserveSingleRow {
+			lineWrapWidth = maxInt(lineWrapWidth, len(lineRunes))
+		}
 		document.prefixLines = append(document.prefixLines, prefixLine)
 		document.lines = append(document.lines, lineRunes)
 		document.commentDecorations = append(document.commentDecorations, line.commentDecorations)
@@ -149,7 +156,9 @@ func (document detailDocument) prefixWidthForLine(line int) int {
 	if line < 0 || line >= len(document.prefixLines) {
 		return 0
 	}
-	return len(document.prefixLines[line].runes)
+	// The prefix occupies terminal columns: a wide rune in the prefix would
+	// leave the visible cursor column too small if counted by rune.
+	return styledTextLineDisplayWidth(document.prefixLines[line])
 }
 
 func detailDocumentLineWrapWidth(width int, prefixLine styledTextLine, wrap bool) int {

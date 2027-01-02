@@ -77,14 +77,11 @@ func (program *Program) currentReviewDiffDocument(file reviewDiffFile, width int
 	}
 
 	rows := program.currentReviewDiffRenderedRows(file, width)
-	document := newReviewDiffDetailDocumentWithWordWrap(rows, width, program.reviewDiffDocumentWordWrapEnabled())
+	// Split rows carry their own screen layout (Prewrapped); every other row
+	// follows the user word wrap setting.
+	document := newReviewDiffDetailDocumentWithWordWrap(rows, width, program.detailWordWrapEnabled())
 	entry, _ := program.cachedReviewDiffRenderEntry(cacheKey)
 	entry.document = document
 	program.storeReviewDiffRenderEntry(cacheKey, entry)
 	return document
-}
-
-// reviewDiffDocumentWordWrapEnabled keeps split rows on one screen row.
-func (program *Program) reviewDiffDocumentWordWrapEnabled() bool {
-	return reviewDiffDocumentWordWrap(program.detailDiffSplitViewEnabled(), program.detailWordWrapEnabled())
 }

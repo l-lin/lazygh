@@ -195,17 +195,12 @@ func (model detailReadModel) document() detailDocument {
 		return newBrowserConversationDetailDocument(model.content(), model.width, model.wordWrapEnabled)
 	}
 	if model.activeTab == ChangesDetailTab && model.pullRequestSummaryKnown && model.pullRequestDetailResultKnown && model.pullRequestDetailResult.err == nil && model.pullRequestDiffResultKnown && model.pullRequestDiffResult.err == nil && model.pullRequestChangesKnown {
-		return newBrowserChangesDetailDocumentWithWordWrap(model.pullRequestChangesRenderedRows, model.width, model.detailDocumentWordWrapEnabled())
+		return newBrowserChangesDetailDocumentWithWordWrap(model.pullRequestChangesRenderedRows, model.width, model.wordWrapEnabled)
 	}
 	if model.activeTab == CommitChangesDetailTab && model.pullRequestSummaryKnown && model.pullRequestDetailResultKnown && model.pullRequestDetailResult.err == nil && model.commitDiffResultKnown && model.commitDiffResult.err == nil && model.commitDiffKnown {
-		return newBrowserChangesDetailDocumentWithWordWrap(model.commitDiffRenderedRows, model.width, model.detailDocumentWordWrapEnabled())
+		return newBrowserChangesDetailDocumentWithWordWrap(model.commitDiffRenderedRows, model.width, model.wordWrapEnabled)
 	}
 	return newDetailDocumentWithWrap(model.content(), model.width, false)
-}
-
-// detailDocumentWordWrapEnabled keeps split diff rows on one screen row.
-func (model detailReadModel) detailDocumentWordWrapEnabled() bool {
-	return reviewDiffDocumentWordWrap(model.diffSplitViewEnabled, model.wordWrapEnabled)
 }
 
 func (model detailReadModel) pullRequestContent() string {

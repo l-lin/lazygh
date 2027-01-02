@@ -92,12 +92,9 @@ func (model browserChangesReadModel) syncPlanForThread(threadID string) detailVi
 }
 
 func (model browserChangesReadModel) detailDocument() detailDocument {
-	return newBrowserChangesDetailDocumentWithWordWrap(model.renderedRows, maxInt(model.selection.document.width, 1), model.detailDocumentWordWrapEnabled())
-}
-
-// detailDocumentWordWrapEnabled keeps split rows on one screen row.
-func (model browserChangesReadModel) detailDocumentWordWrapEnabled() bool {
-	return reviewDiffDocumentWordWrap(model.diffSplitViewEnabled, model.wordWrapEnabled)
+	// Split rows carry their own screen layout (Prewrapped); every other row
+	// follows the user word wrap setting.
+	return newBrowserChangesDetailDocumentWithWordWrap(model.renderedRows, maxInt(model.selection.document.width, 1), model.wordWrapEnabled)
 }
 
 func (model browserChangesReadModel) buildRenderedRows() []reviewDiffRenderedRow {
